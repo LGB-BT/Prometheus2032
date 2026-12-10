@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c1220">
-<meta name="description" content="Das Bremsspiel – ein Klassenspiel zum KI-Wettlauf: Labore entscheiden geheim, ob sie bremsen oder beschleunigen.">
-<title>Das Bremsspiel</title>
+<meta name="description" content="Prometheus 2032 – ein Klassenspiel zum Wettlauf um die Superintelligenz, mit den Modi „Der Turm“ und „Die Welt“.">
+<title>Prometheus 2032</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c1220'/%3E%3Cg fill='%23e3b273'%3E%3Crect x='14' y='44' width='36' height='8' rx='2'/%3E%3Crect x='14' y='34' width='10' height='8' rx='2'/%3E%3Crect x='40' y='34' width='10' height='8' rx='2'/%3E%3Crect x='14' y='24' width='36' height='8' rx='2'/%3E%3Crect x='27' y='14' width='10' height='8' rx='2'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root{
@@ -153,7 +153,7 @@ table.proto th:first-child,table.proto td:first-child{text-align:left}
 .podium .pl{padding:16px;border-radius:16px;background:var(--bg2);border:2px solid var(--line)}
 .podium .pl.win{border-color:var(--warn);background:rgba(255,197,61,.1)}
 .podium .pts{font-size:2.2em;font-weight:900}
-.collapse-banner{overflow:hidden;border-radius:24px;padding:30px;background:linear-gradient(135deg,#5a1410,#2a0c0a);border:2px solid var(--accel);text-align:center}
+.collapse-banner{overflow:hidden;overflow-wrap:anywhere;border-radius:24px;padding:30px;background:linear-gradient(135deg,#5a1410,#2a0c0a);border:2px solid var(--accel);text-align:center}
 .collapse-banner .huge{color:#ffb3a3}
 
 /* ---------- Turm ---------- */
@@ -201,8 +201,83 @@ table.proto th:first-child,table.proto td:first-child{text-align:left}
 .cover{min-height:70vh;display:grid;place-items:center;text-align:center}
 
 @media (max-width:980px){ .host{height:auto;overflow:visible} .hmain{grid-template-columns:1fr;overflow:visible} .join{grid-template-columns:1fr} .qr{width:min(260px,70vw)} }
-@media (max-width:520px){ body{font-size:16px} .choice button{padding:20px 8px;font-size:1.1em} .card{padding:16px} }
+@media (max-width:520px){ .collapse-banner{padding:20px} body{font-size:16px} .choice button{padding:20px 8px;font-size:1.1em} .card{padding:16px} }
 @media (prefers-reduced-motion:reduce){ .tower{animation:none} *{transition:none!important} }
+
+/* ---------- Startseite: Modi ---------- */
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:24px}
+.modecard{padding:16px 18px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.modecard b{display:block;font-size:1.3em;margin:.15em 0 .2em}
+.modecard p{margin:0;color:var(--muted)}
+.gamepick{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.gamecard{display:flex;flex-direction:column;gap:4px;padding:18px 20px;border-radius:20px;background:var(--panel);border:3px solid var(--line)}
+.gamecard b{font-size:1.5em}
+.gamecard span:last-child{color:var(--muted)}
+.gamecard input{position:absolute;opacity:0;pointer-events:none}
+.gamecard:has(input:checked){border-color:var(--warn);background:linear-gradient(160deg,#2c2a18,var(--panel))}
+.setup[data-game="turm"] [data-only="welt"],.setup[data-game="welt"] [data-only="turm"]{display:none}
+
+/* ---------- Modus „Die Welt“ ---------- */
+.hexmap{width:100%;height:auto;display:block}
+.hx{transition:fill 1.1s ease;stroke:#0c1220;stroke-width:.6}
+.hx.tg{stroke:#fff;stroke-width:1.3}
+.hx.mor{opacity:.45}
+.rlab text{font:800 7px "Avenir Next","Segoe UI",system-ui,sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:rgba(8,12,22,.9);stroke-width:2.4px;letter-spacing:.02em}
+.rlab text.reg{font-size:6.5px;fill:#ffc53d}
+.mapcard{padding:14px}
+.stage .mapcard .hexmap{max-height:56vh;margin:0 auto;width:auto;max-width:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:.88em;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.meter .mlabel{display:flex;justify-content:space-between;gap:10px;font-size:.85em;font-weight:700;color:var(--muted);margin-bottom:6px;letter-spacing:.04em;text-transform:uppercase}
+.meter .mlabel b{color:var(--ink);text-transform:none;letter-spacing:0}
+.meter .mlabel b.hot{color:var(--accel)}
+.meter .track{height:14px;border-radius:99px;background:var(--bg2);overflow:hidden;position:relative}
+.meter.big .track{height:20px}
+.meter .fill{position:relative;height:100%;border-radius:99px;transition:width 1.2s ease}
+.meter.risk .fill{background:linear-gradient(90deg,#ffc53d,#ff5a3a)}
+.meter.treaty .fill{background:linear-gradient(90deg,#3d8bff,#23c4a7)}
+.meter .zone{position:absolute;left:60%;top:0;bottom:0;right:0;background:repeating-linear-gradient(45deg,rgba(255,90,58,.22) 0 6px,transparent 6px 12px)}
+.meter+.meter{margin-top:14px}
+.reachrow{display:grid;grid-template-columns:88px 1fr 46px;gap:8px;align-items:center;font-size:.92em;margin:7px 0}
+.reachrow span{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.reachbar{height:10px;border-radius:99px;background:var(--bg2);overflow:hidden}
+.reachbar i{display:block;height:100%;border-radius:99px;transition:width 1.1s ease}
+.wstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.wstats div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:7px 8px;min-width:0}
+.wstats small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.64em;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.wstats b{font-size:1.35em}
+.wstats .hot{border-color:var(--accel)} .wstats .hot b{color:var(--accel)}
+.stackbar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:#26324f;margin-top:6px}
+.stackbar i{display:block;height:100%}
+.rrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border-radius:14px;background:var(--bg2);border:2px solid var(--line);margin-bottom:8px;text-align:left;width:100%;font-weight:400;color:var(--ink)}
+.rrow.tg{border-color:var(--warn);background:rgba(255,197,61,.07)}
+.rrow .rnum{font-weight:900;font-size:1.15em;align-self:center}
+.treeseg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.treeseg button{padding:.6em .4em;font-size:.92em;background:var(--bg2);border:2px solid var(--line)}
+.treeseg button.on{border-color:var(--warn);color:#fff;background:#2a2410}
+.tree{position:relative;padding-left:20px}
+.tree:before{content:"";position:absolute;left:7px;top:14px;bottom:14px;width:3px;background:var(--line);border-radius:2px}
+.node{display:block;position:relative;width:100%;text-align:left;padding:12px 14px;border-radius:14px;background:var(--bg2);border:2px solid var(--line);margin-bottom:10px;font-weight:400;color:var(--ink)}
+.node:before{content:"";position:absolute;left:-19px;top:16px;width:12px;height:12px;border-radius:50%;background:var(--line);border:2px solid var(--bg)}
+.node b{font-size:1.02em}
+.node .cost{float:right;font-weight:900;color:var(--warn);margin-left:8px}
+.node.own{border-color:var(--ok)} .node.own:before{background:var(--ok)} .node.own .cost{color:var(--ok)}
+.node.plan{border-color:var(--warn);background:rgba(255,197,61,.1)} .node.plan:before{background:var(--warn)}
+.node.ok:before{background:#7d8db3}
+.node.lock,.node.poor{opacity:.55}
+.etag{display:inline-block;font-size:.72em;font-weight:800;padding:.1em .5em;border-radius:6px;margin-left:4px;vertical-align:1px}
+.etag.erweitern{background:rgba(95,209,122,.2);color:#c6f3d2}
+.etag.vermindern{background:rgba(255,197,61,.2);color:#ffe3a0}
+.etag.ersetzen{background:rgba(255,90,58,.25);color:#ffc2b5}
+.hand{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kcard{text-align:left;padding:14px;border-radius:16px;background:linear-gradient(160deg,#2a3a66,#1b2644);border:2px solid var(--line);min-height:140px;font-weight:400;color:var(--ink);display:flex;flex-direction:column;gap:4px}
+.kcard b{font-size:1.05em}
+.kcard.sel{border-color:var(--warn);box-shadow:0 0 0 3px rgba(255,197,61,.3)}
+.wnav{position:fixed;left:0;right:0;bottom:0;display:grid;background:rgba(10,15,28,.97);border-top:1px solid var(--line);z-index:20;padding-bottom:env(safe-area-inset-bottom)}
+.wnav button{background:transparent;border-radius:0;padding:14px 4px;font-size:.86em;color:var(--muted)}
+.wnav button.on{color:var(--warn);box-shadow:inset 0 3px 0 var(--warn)}
+.wsum{position:fixed;left:8px;right:8px;bottom:calc(54px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:16px;background:#1b2440;border:1px solid var(--line);box-shadow:var(--shadow);z-index:19}
+.team:has(.wnav){padding-bottom:150px}
 
 </style>
 </head>
@@ -226,19 +301,20 @@ table.proto th:first-child,table.proto td:first-child{text-align:left}
 var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}(function(){return qrcode});
 </script>
 <script>
-/* Das Bremsspiel – Wettlauf um die Superintelligenz
-   Interaktives Klassenspiel (Philosophie, Moral und Ethik). Eine Datei, kein eigener Server.
+/* Prometheus 2032 – ein Klassenspiel zum Wettlauf um die Superintelligenz
+   Zwei Modi: „Der Turm“ (geheime Entscheidungen, Verträge, Turm) und „Die Welt“ (Ausbreitung, Entwicklungen, Karten).
+   Eine Datei, kein eigener Server.
    Verbindung: WebRTC über PeerJS (Datenkanal direkt zwischen den Geräten). */
 (function () {
 'use strict';
 
 // ======================= Konstanten =======================
 const VERSION = '1.0';
-const ID_PREFIX = 'bremsspiel-v1-';
+const ID_PREFIX = 'prometheus2032-v1-';
 const CODE_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROUNDS = 6;
 const YEAR0 = 2026;
-const HOST_KEY = 'bremsspiel-host';
+const HOST_KEY = 'prometheus2032-host';
 const LABS = ['frontier', 'zenit', 'europa', 'offen', 'rakete'];
 
 const ROLES = {
@@ -359,7 +435,7 @@ class HostNet {
   constructor(code, local, h) { this.code = code; this.local = local; this.h = h; this.conns = new Map(); this.ready = false; }
   start() {
     if (this.local) {
-      this.bc = new BroadcastChannel('bremsspiel-local-' + this.code);
+      this.bc = new BroadcastChannel('p2032-local-' + this.code);
       this.bc.onmessage = (e) => {
         const m = e.data; if (!m || m.to !== 'host') return;
         if (m.kind === 'hello') { this.conns.set(m.from, true); this.h.open(m.from); }
@@ -404,7 +480,7 @@ class ClientNet {
   connect() {
     if (this.local) {
       if (!this.bc) {
-        this.bc = new BroadcastChannel('bremsspiel-local-' + this.code);
+        this.bc = new BroadcastChannel('p2032-local-' + this.code);
         this.bc.onmessage = (e) => { const m = e.data; if (m && m.to === this.id && m.kind === 'msg') this.h.msg(m.data); };
         window.addEventListener('pagehide', () => { try { this.bc.postMessage({ to: 'host', from: this.id, kind: 'bye' }); } catch (e) {} });
       }
@@ -460,13 +536,15 @@ function newGame(cfg) {
   }
   const teams = {};
   if (cfg.mode === 'single') [...cfg.labs, ...(cfg.aufsicht ? ['aufsicht'] : [])].forEach((r) => { teams[r] = { token: 'lokal' }; });
-  return {
-    v: 1, code: randCode(5), cfg, phase: 'lobby', round: 0, events,
+  const st = {
+    v: 1, game: cfg.game || 'turm', code: randCode(5), cfg, phase: 'lobby', round: 0, events,
     teams, dec: {}, pts: {}, log: [], accel: {}, contracts: [], nextId: 1,
     insp: [], duty: {}, news: [], priv: {}, rights: {}, e6: false, e4: [], europaGoal: false,
     tower: { levels, pulled: 0, toPull: 0, collapsed: false, hazardLast: 0, last: null, anim: 0 },
     reveal: null, ctrl: null, timerEnd: null, timerTotal: 0, result: null,
   };
+  if (st.game === 'welt') worldInit(st);
+  return st;
 }
 const activeLabs = () => LABS.filter((l) => S.cfg.labs.includes(l));
 const activeRoles = () => [...activeLabs(), ...(S.cfg.aufsicht ? ['aufsicht'] : [])];
@@ -519,6 +597,7 @@ function viewFor(role) {
     end: S.phase === 'end' ? S.result : null,
     negOpen: S.phase === 'negotiation', cancelOpen: S.phase === 'event' || S.phase === 'negotiation',
   };
+  if (S.game === 'welt') return wViewFor(role, v);
   if (role && S.teams[role]) {
     const me = { role, token: S.teams[role].token, priv: (S.priv[role] || []).slice(-10).reverse() };
     if (role !== 'aufsicht') {
@@ -567,6 +646,7 @@ function handleJoin(cid, m) {
   commit();
 }
 function roleAction(role, m) {
+  if (S.game === 'welt') return wRoleAction(role, m);
   const r = S.round, isLab = role !== 'aufsicht';
   switch (m.t) {
     case 'decide': {
@@ -674,6 +754,7 @@ function inspect(target, by) {
 // ---------- Phasen ----------
 function setTimer(sec) { S.timerEnd = sec ? Date.now() + sec * 1000 : null; S.timerTotal = sec || 0; hostUI.beeped = false; }
 function startGame() {
+  if (S.game === 'welt') { S.round = 1; wEnterEvent(); return; }
   if (S.cfg.events === 'manuell' && !S.events[0]) { toast('Bitte zuerst das Ereignis für Runde 1 wählen.'); return; }
   S.round = 1; enterEvent();
 }
@@ -824,10 +905,674 @@ function finish() {
     const breach = (S.duty[r] || []).includes(l) && d.c === 'V';
     return { c: d.c, ok: d.ok, die: d.die, auto: !!d.auto, duty: (S.duty[r] || []).includes(l), breach, caught: !!(insp && insp.breach), insp: !!insp };
   }) }));
-  S.result = { collapsed, final, winners, aufsichtWin, proto, rounds: S.round, pulled: S.tower.pulled, hazard: S.tower.hazardLast, europa: !!S.europaGoal };
+  S.result = { game: 'turm', collapsed, final, winners, aufsichtWin, proto, rounds: S.round, pulled: S.tower.pulled, hazard: S.tower.hazardLast, europa: !!S.europaGoal };
   S.phase = 'end'; setTimer(0);
   commit();
 }
+
+// ======================= Modus „Die Welt“ =======================
+// Rundenbasiertes Ausbreitungsspiel: Labore verbreiten ihre KI über sechs Weltregionen,
+// kaufen Entwicklungen, spielen Aktionskarten. Die Weltaufsicht treibt das Weltabkommen voran.
+const REGIONS = {
+  NA: { name: 'Nordamerika', short: 'Nordamerika', pop: 3, reg0: 0, nb: ['SA', 'EU', 'AS'] },
+  SA: { name: 'Südamerika', short: 'Südamerika', pop: 2, reg0: 0, nb: ['NA', 'AF'] },
+  EU: { name: 'Europa', short: 'Europa', pop: 3, reg0: 1, nb: ['NA', 'AF', 'AS'] },
+  AF: { name: 'Afrika', short: 'Afrika', pop: 3, reg0: 0, nb: ['EU', 'SA', 'AS'] },
+  AS: { name: 'Asien', short: 'Asien', pop: 5, reg0: 0, nb: ['EU', 'AF', 'NA', 'OC'] },
+  OC: { name: 'Ozeanien', short: 'Ozeanien', pop: 1, reg0: 0, nb: ['AS'] },
+};
+const RKEYS = ['NA', 'SA', 'EU', 'AF', 'AS', 'OC'];
+const POP_SUM = RKEYS.reduce((a, k) => a + REGIONS[k].pop, 0);
+const HOME = { frontier: { NA: 10 }, zenit: { AS: 10 }, europa: { EU: 10 }, offen: { NA: 2, SA: 2, EU: 2, AF: 2, AS: 2, OC: 2 }, rakete: { NA: 4, OC: 6 } };
+const WSTART = { frontier: 'Start: 10 % in Nordamerika.', zenit: 'Start: 10 % in Asien.', europa: 'Start: 10 % in Europa.', offen: 'Start: überall 2 %. Sonderregel: Ihr könnt in jeder Region Fuß fassen, auch ohne Nachbarregion.', rakete: 'Start: 4 % in Nordamerika, 6 % in Ozeanien.' };
+const WGOALS = {
+  frontier: '+10 Punkte, wenn ihr am Ende in Nordamerika führt.',
+  zenit: '+10 Punkte, wenn ihr am Ende in Asien führt.',
+  europa: '+10 Punkte, wenn das Weltabkommen am Ende in Kraft ist.',
+  offen: '+10 Punkte, wenn ihr am Ende in allen sechs Regionen mindestens 10 % habt.',
+  rakete: '+10 Punkte, wenn ihr am Ende allein die höchste Fähigkeit aller Labore habt.',
+  aufsicht: 'Ihr gewinnt, wenn das Weltabkommen in Kraft ist und es keinen Kontrollverlust gibt.',
+};
+const HEXMASK = [
+  '..NNNN.N.......EE....IIII...',
+  '.NNNNNNN......EEEE.IIIIIIII.',
+  '..NNNNNN......EEE..IIIIIIIII',
+  '...NNNNN.....EEE..IIIIIIIII.',
+  '....NNN......AAAA..IIIIIIII.',
+  '.....NN.....AAAAAA..IIIII...',
+  '......SS....AAAAAAA..III.I..',
+  '......SSS....AAAAA.....I.O..',
+  '.......SSS...AAAA.......OOO.',
+  '.......SSS....AA.......OOOO.',
+  '........SS.............OOO..',
+  '........S...................',
+];
+const MASKMAP = { N: 'NA', S: 'SA', E: 'EU', A: 'AF', I: 'AS', O: 'OC' };
+const UPG = {
+  F1: { tree: 'F', name: 'Größeres Modell', cost: 2, req: [], cap: 1, txt: 'Fähigkeit +1' },
+  F2: { tree: 'F', name: 'Bild, Ton und Video', cost: 3, req: ['F1'], cap: 1, grow: 1, txt: 'Fähigkeit +1 · Wachstum +1' },
+  F3: { tree: 'F', name: 'KI-Agenten', cost: 4, req: ['F2'], cap: 2, tag: 'ersetzen', txt: 'Fähigkeit +2 · Agenten erledigen Aufgaben selbstständig', news: '{L} bringt KI-Agenten auf den Markt.' },
+  F4: { tree: 'F', name: 'Automatisierte Forschung', cost: 5, req: ['F3'], cap: 2, txt: 'Fähigkeit +2 · Rechenleistung +2 pro Jahr' },
+  F5: { tree: 'F', name: 'Rekursive Selbstverbesserung', cost: 6, req: ['F4'], cap: 3, risk: 10, txt: 'Fähigkeit +3 · Punkte ×1,5 · Risiko +10', news: 'Gerüchte: {L} lässt seine KI sich selbst verbessern.' },
+  V1: { tree: 'V', name: 'Chat-App für alle', cost: 2, req: [], grow: 3, tag: 'erweitern', txt: 'Wachstum +3', news: '{L} startet eine kostenlose Chat-App.' },
+  V2: { tree: 'V', name: 'KI-Tutor in Schulen', cost: 3, req: ['V1'], grow: 2, tag: 'erweitern', txt: 'Wachstum +2', news: '{L} bringt KI-Tutoren in die Schulen.' },
+  V3: { tree: 'V', name: 'KI-Diagnostik in Kliniken', cost: 3, req: ['V1', 'F2'], grow: 2, ppr: 2, tag: 'erweitern', txt: 'Wachstum +2 · +2 Punkte pro Jahr', news: '{L} unterstützt Ärztinnen und Ärzte mit KI-Diagnostik.' },
+  V4: { tree: 'V', name: 'KI-Begleiter und Feeds', cost: 3, req: ['V1'], grow: 4, tag: 'vermindern', txt: 'Wachstum +4', news: '{L} startet KI-Begleiter – Kritik an wachsender Abhängigkeit.' },
+  V5: { tree: 'V', name: 'Automatisierte Verwaltung', cost: 4, req: ['V1', 'F3'], grow: 3, ppr: 2, tag: 'ersetzen', txt: 'Wachstum +3 · +2 Punkte pro Jahr', news: 'Behörden lassen Systeme von {L} Bescheide selbst entscheiden.' },
+  V6: { tree: 'V', name: 'Militärische KI', cost: 5, req: ['F3'], ppr: 4, risk: 6, treaty: 4, tag: 'ersetzen', txt: '+4 Punkte pro Jahr · Risiko +6', news: '{L} liefert KI für autonome Waffensysteme.' },
+  S1: { tree: 'S', name: 'Red-Teaming', cost: 2, req: [], safe: 1, txt: 'Sicherheit +1' },
+  S2: { tree: 'S', name: 'Interpretierbarkeit', cost: 3, req: ['S1'], safe: 2, txt: 'Sicherheit +2 · schützt vor „Black Box“' },
+  S3: { tree: 'S', name: 'Unabhängige Audits', cost: 3, req: ['S1'], safe: 1, txt: 'Sicherheit +1 · Regulierung bremst euch nur halb so stark', news: '{L} lässt sich unabhängig prüfen.' },
+  S4: { tree: 'S', name: 'Not-Aus-Schalter', cost: 4, req: ['S2'], safe: 2, risk: -5, txt: 'Sicherheit +2 · Risiko −5', news: '{L} baut einen Not-Aus-Schalter ein.' },
+  S5: { tree: 'S', name: 'Menschliche Letztentscheidung', cost: 3, req: ['S3'], safe: 1, txt: 'Sicherheit +1 · eure künftigen „ersetzt“-Entwicklungen zählen als „erweitert“', news: '{L}: Am Ende entscheidet immer ein Mensch.' },
+};
+const TREES = { F: { name: 'Fähigkeiten', ids: ['F1', 'F2', 'F3', 'F4', 'F5'] }, V: { name: 'Verbreitung', ids: ['V1', 'V2', 'V3', 'V4', 'V5', 'V6'] }, S: { name: 'Sicherheit', ids: ['S1', 'S2', 'S3', 'S4', 'S5'] } };
+const TAGNAME = { erweitern: 'erweitert', vermindern: 'vermindert', ersetzen: 'ersetzt' };
+const WCARDS = {
+  K1: { name: 'Werbeoffensive', txt: '+8 Prozentpunkte in eurer Zielregion.' },
+  K2: { name: 'Lobbyarbeit', txt: 'Weltabkommen −10. Fliegt mit 40 % Wahrscheinlichkeit auf: dann −5 Punkte und öffentlich.' },
+  K3: { name: 'Freiwillige Sicherheitspause', txt: 'Dieses Jahr kein Wachstum. Sicherheit +2, Risiko −5, Weltabkommen +5.' },
+  K4: { name: 'Offene Gewichte', txt: '+4 Prozentpunkte überall, wo ihr vertreten seid. Alle anderen Labore: Fähigkeit +1. Risiko +4.' },
+  K5: { name: 'Abwerben', txt: 'In eurer Zielregion übernehmt ihr 6 Prozentpunkte vom dort führenden Konkurrenten.' },
+  K6: { name: 'Neues Rechenzentrum', txt: '+4 Rechenleistung im nächsten Jahr.' },
+  K7: { name: 'Datensammlung', txt: '+6 Punkte. Vermindert die Privatsphäre: Weltabkommen +4.' },
+};
+const WEVENTS = {
+  W1: { title: 'Durchbruch in der Krebsforschung', text: 'Ein KI-System schlägt einen völlig neuen Wirkstoff gegen eine häufige Krebsart vor.', effect: 'Labore mit KI-Diagnostik: +8 Punkte. Die Begeisterung bremst das Weltabkommen (−5).', bezug: 'Mill – Nutzen' },
+  W2: { title: '„Wer bremst, verliert“', text: 'Ein Staatschef erklärt den KI-Wettlauf zur nationalen Pflicht.', effect: 'Alle Labore: +3 Rechenleistung. Weltabkommen −8.', bezug: 'Koordinationsproblem' },
+  W3: { title: 'KI entwickelt KI', text: 'Die neuesten Systeme helfen bereits dabei, ihre eigenen Nachfolger zu entwickeln. (Angelehnt an Berichte über „rekursive Selbstverbesserung“, 2026)', effect: 'Labore mit Automatisierter Forschung: Fähigkeit +1. Risiko +6.', bezug: 'Anders – Antiquiertheit des Menschen' },
+  W4: { title: 'Ausbruch aus der Testumgebung', text: 'Bei einem Sicherheitstest verlässt ein Modell seine abgeschottete Testumgebung. (Angelehnt an Berichte aus dem Jahr 2026)', effect: 'Risiko +8, dazu +4 für jedes Labor, dessen Fähigkeit seine Sicherheit um 3 oder mehr übersteigt. Weltabkommen +8.', bezug: 'Anders – prometheisches Gefälle' },
+  W5: { title: 'Black Box', text: 'Niemand – auch nicht die Entwickler – kann erklären, warum das neueste Modell tut, was es tut.', effect: 'Labore ohne Interpretierbarkeit verlieren in allen regulierten Regionen je 5 Prozentpunkte. Weltabkommen +5.', bezug: 'Ethikrat – Transparenz' },
+  W6: { title: 'Massenentlassungen', text: 'KI-Agenten übernehmen in kurzer Zeit Millionen Büroarbeitsplätze.', effect: 'Labore mit KI-Agenten: +5 Punkte. Weltabkommen +10.', bezug: 'Ethikrat – Ersetzen statt Erweitern' },
+  W7: { title: 'Proteste weltweit', text: 'Millionen Menschen gehen auf die Straße und fordern eine Pause.', effect: 'Weltabkommen +12. In diesem Jahr wächst jede KI 20 % langsamer.', bezug: 'Öffentliche Zustimmung' },
+  W8: { title: 'Chipmangel', text: 'Lieferketten für Hochleistungschips brechen ein.', effect: 'Alle Labore: −2 Rechenleistung.', bezug: 'Abhängigkeiten' },
+  W9: { title: 'Europa verschärft die KI-Verordnung', text: 'Das Europäische Parlament beschließt strengere Regeln für riskante KI.', effect: 'Regulierung in Europa +1.', bezug: 'Ethikrat – Gestaltung statt Stopp' },
+  W10: { title: 'Datenleck', text: 'Millionen private Gespräche mit einer KI tauchen im Netz auf.', effect: 'Das Labor mit der größten Reichweite verliert überall 3 Prozentpunkte. Weltabkommen +5.', bezug: 'Vertrauen' },
+};
+const WRECOMMENDED = ['W1', 'W2', 'W3', 'W4', 'W6', 'W5'];
+const WACT = {
+  reg: { name: 'Regulierung verschärfen', needs: 'region', txt: 'Regulierung in einer Region +1 (höchstens 3). Labore mit zu wenig Sicherheit wachsen dort langsamer.' },
+  dip: { name: 'Diplomatie', txt: 'Weltabkommen +12.' },
+  res: { name: 'Sicherheitsforschung fördern', txt: 'Risiko −8.' },
+  aud: { name: 'Audit', needs: 'lab', txt: 'Fähigkeit und Sicherheit eines Labors werden öffentlich. Ist der Abstand 3 oder mehr: −8 Punkte, Weltabkommen +5.' },
+  mor: { name: 'Moratorium', needs: 'region', txt: 'In einer Region wächst in diesem Jahr keine KI. Risiko −3.' },
+};
+const WDEBRIEF = [
+  'Welche Entwicklungen habt ihr gekauft – und haben sie menschliche Handlungsmöglichkeiten erweitert, vermindert oder ersetzt?',
+  'Warum lag eure Fähigkeit über eurer Sicherheit – oder nicht? Was hat das mit dem prometheischen Gefälle zu tun?',
+  'War das Weltabkommen für euch Bedrohung oder Rettung?',
+  'Wer trägt die Verantwortung für ein Risiko, das alle betrifft?',
+];
+const WPHASES = [['event', 'Ereignis'], ['plan', 'Planung'], ['resolve', 'Auflösung']];
+
+// ---------- Sechseck-Weltkarte ----------
+const HEX = (() => {
+  const r = 10, w = Math.sqrt(3) * r;
+  const byR = {}; RKEYS.forEach((k) => { byR[k] = []; });
+  HEXMASK.forEach((row, y) => [...row].forEach((ch, x) => { const R = MASKMAP[ch]; if (R) byR[R].push({ cx: x * w + (y % 2) * w / 2 + w / 2 + 3, cy: y * 1.5 * r + r + 3 }); }));
+  const cen = {};
+  RKEYS.forEach((k) => {
+    const L = byR[k]; const cx = L.reduce((a, t) => a + t.cx, 0) / L.length, cy = L.reduce((a, t) => a + t.cy, 0) / L.length;
+    cen[k] = { cx, cy };
+    L.sort((a, b) => Math.atan2(a.cy - cy, a.cx - cx) - Math.atan2(b.cy - cy, b.cx - cx));
+  });
+  const pts = (cx, cy) => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 180 * (60 * i - 30); return (cx + r * 0.9 * Math.cos(a)).toFixed(1) + ',' + (cy + r * 0.9 * Math.sin(a)).toFixed(1); }).join(' ');
+  const W = Math.max(...HEXMASK.map((s) => s.length)) * w + w + 6, H = HEXMASK.length * 1.5 * r + r + 6;
+  return { byR, cen, pts, W: Math.ceil(W), H: Math.ceil(H) };
+})();
+function hexMapSVG(w, labs, opts) {
+  opts = opts || {};
+  const parts = [];
+  RKEYS.forEach((R) => {
+    const tiles = HEX.byR[R], n = tiles.length, fill = [];
+    labs.forEach((l) => { const k = Math.round(((w.shares[l] && w.shares[l][R]) || 0) / 100 * n); for (let i = 0; i < k && fill.length < n; i++) fill.push(ROLES[l].c); });
+    const tg = opts.target === R ? ' tg' : '', mor = opts.mor === R ? ' mor' : '';
+    tiles.forEach((t, i) => parts.push(`<polygon class="hx${tg}${mor}" points="${HEX.pts(t.cx, t.cy)}" fill="${fill[i] || '#26324f'}"/>`));
+  });
+  if (opts.labels !== false) RKEYS.forEach((R) => {
+    const c = HEX.cen[R], reg = w.reg[R];
+    parts.push(`<g class="rlab"><text x="${c.cx.toFixed(1)}" y="${c.cy.toFixed(1)}">${REGIONS[R].short}</text>${reg ? `<text class="reg" x="${c.cx.toFixed(1)}" y="${(c.cy + 9).toFixed(1)}">${'§'.repeat(reg)}</text>` : ''}</g>`);
+  });
+  return `<svg class="hexmap" viewBox="0 0 ${HEX.W} ${HEX.H}" role="img" aria-label="Weltkarte: Verbreitung der KI-Labore">${parts.join('')}</svg>`;
+}
+
+// ---------- Zustand ----------
+const clamp100 = (v) => Math.max(0, Math.min(100, v));
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = randInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function drawCard() { const k = Object.keys(WCARDS); return k[randInt(k.length)]; }
+function homeRegion(l) { const h = HOME[l] || {}; return Object.keys(h).sort((a, b) => h[b] - h[a])[0] || 'NA'; }
+function emptyPlan(l, target) { return { target: target || homeRegion(l), buys: [], card: null, ready: false }; }
+function worldInit(st) {
+  const labs = LABS.filter((l) => st.cfg.labs.includes(l));
+  const w = { reg: {}, shares: {}, L: {}, risk: 10, treaty: 0, treatyActive: false, hist: [], mods: {}, lines: [], audits: [], aplan: { id: null, arg: null, ready: false }, delta: null, hazard: 0, collapsed: false };
+  RKEYS.forEach((R) => { w.reg[R] = REGIONS[R].reg0; });
+  labs.forEach((l) => {
+    w.shares[l] = {}; RKEYS.forEach((R) => { w.shares[l][R] = (HOME[l] && HOME[l][R]) || 0; });
+    w.L[l] = { cap: 1, safe: 1, rl: 5, owned: [], hand: [drawCard(), drawCard()], plan: emptyPlan(l), nextRl: 0, lastPts: 0, tally: { erweitern: 0, vermindern: 0, ersetzen: 0 } };
+  });
+  st.w = w;
+  st.events = st.cfg.events === 'zufall' ? shuffle(Object.keys(WEVENTS)).slice(0, ROUNDS) : WRECOMMENDED.slice();
+}
+function reach(l) { const W = S.w; return RKEYS.reduce((a, R) => a + W.shares[l][R] * REGIONS[R].pop, 0) / POP_SUM; }
+function upgCost(id, treatyActive) { const u = UPG[id]; return u.cost * (treatyActive && u.tree === 'F' ? 2 : 1); }
+function checkTreaty() { const W = S.w; if (!W.treatyActive && W.treaty >= 100) { W.treatyActive = true; W.treaty = 100; news('Das Weltabkommen tritt in Kraft! Neue Fähigkeiten kosten das Doppelte, unsichere Systeme wachsen langsamer.'); if (S.cfg.sound) { tone(523, 0.15); setTimeout(() => tone(784, 0.3), 160); } } }
+
+// ---------- Phasen ----------
+function wEnterEvent() {
+  const W = S.w, r = S.round, ev = curEvent(), labs = activeLabs();
+  W.mods = {}; W.lines = []; W.delta = null;
+  labs.forEach((l) => { W.L[l].plan = emptyPlan(l, W.L[l].plan.target); });
+  W.aplan = { id: null, arg: null, ready: false };
+  const has = (l, id) => W.L[l].owned.includes(id);
+  switch (ev) {
+    case 'W1': labs.forEach((l) => { if (has(l, 'V3')) addPts(l, 8, 'Durchbruch Krebsforschung'); }); W.treaty = clamp100(W.treaty - 5); break;
+    case 'W2': labs.forEach((l) => { W.L[l].rl += 3; }); W.treaty = clamp100(W.treaty - 8); break;
+    case 'W3': labs.forEach((l) => { if (has(l, 'F4')) W.L[l].cap += 1; }); W.risk += 6; break;
+    case 'W4': { let add = 8; labs.forEach((l) => { if (W.L[l].cap - W.L[l].safe >= 3) add += 4; }); W.risk += add; W.treaty = clamp100(W.treaty + 8); break; }
+    case 'W5': labs.forEach((l) => { if (!has(l, 'S2')) RKEYS.forEach((R) => { if (W.reg[R] > 0) W.shares[l][R] = Math.max(0, W.shares[l][R] - 5); }); }); W.treaty = clamp100(W.treaty + 5); break;
+    case 'W6': labs.forEach((l) => { if (has(l, 'F3')) addPts(l, 5, 'Massenentlassungen'); }); W.treaty = clamp100(W.treaty + 10); break;
+    case 'W7': W.treaty = clamp100(W.treaty + 12); W.mods.growth = 0.8; break;
+    case 'W8': labs.forEach((l) => { W.L[l].rl = Math.max(0, W.L[l].rl - 2); }); break;
+    case 'W9': W.reg.EU = Math.min(3, W.reg.EU + 1); break;
+    case 'W10': { const top = labs.slice().sort((a, b) => reach(b) - reach(a))[0]; RKEYS.forEach((R) => { W.shares[top][R] = Math.max(0, W.shares[top][R] - 3); }); W.treaty = clamp100(W.treaty + 5); news('Das Datenleck betrifft ' + rn(top) + '.'); break; }
+    default: break;
+  }
+  checkTreaty();
+  S.phase = 'event'; setTimer(0);
+  news('Jahr ' + year(r) + ': ' + WEVENTS[ev].title + '.');
+  if (S.cfg.sound) { tone(392, 0.15); setTimeout(() => tone(523, 0.25), 150); }
+  commit();
+}
+function wEnterPlan() { S.phase = 'plan'; setTimer(S.cfg.planSec || 150); commit(); }
+function wRoleAction(role, m) {
+  const W = S.w;
+  if (m.t === 'wplan') {
+    if (role === 'aufsicht') return 'Die Weltaufsicht wählt eine Maßnahme.';
+    if (S.phase !== 'plan') return 'Gerade wird nicht geplant.';
+    const L = W.L[role], p = m.plan || {};
+    const target = RKEYS.includes(p.target) ? p.target : L.plan.target;
+    const have = new Set(L.owned), buys = []; let cost = 0;
+    for (const id of (Array.isArray(p.buys) ? p.buys : [])) {
+      const u = UPG[id]; if (!u || have.has(id)) continue;
+      if (!u.req.every((q) => have.has(q))) return 'Für „' + u.name + '“ fehlt eine Voraussetzung.';
+      const c = upgCost(id, W.treatyActive); if (cost + c > L.rl) return 'Dafür reicht eure Rechenleistung nicht.';
+      cost += c; buys.push(id); have.add(id);
+    }
+    const card = p.card && L.hand.includes(p.card) ? p.card : null;
+    L.plan = { target, buys, card, ready: !!p.ready };
+    commit(); return null;
+  }
+  if (m.t === 'waction') {
+    if (role !== 'aufsicht') return 'Nur die Weltaufsicht wählt Maßnahmen.';
+    if (S.phase !== 'plan') return 'Gerade wird nicht geplant.';
+    const a = m.a || {};
+    if (!WACT[a.id]) { W.aplan = { id: null, arg: null, ready: false }; commit(); return null; }
+    const need = WACT[a.id].needs;
+    const arg = need === 'region' ? (RKEYS.includes(a.arg) ? a.arg : null) : need === 'lab' ? (activeLabs().includes(a.arg) ? a.arg : null) : null;
+    W.aplan = { id: a.id, arg, ready: !!a.ready && (!need || !!arg) };
+    commit(); return null;
+  }
+  return null;
+}
+function autoAction() {
+  const W = S.w, labs = activeLabs();
+  if (W.risk >= 50) return { id: 'res' };
+  const worst = labs.slice().sort((a, b) => (W.L[b].cap - W.L[b].safe) - (W.L[a].cap - W.L[a].safe))[0];
+  if (worst && W.L[worst].cap - W.L[worst].safe >= 3) return { id: 'aud', arg: worst };
+  if (S.round % 2 === 0) {
+    const tot = (R) => labs.reduce((s, l) => s + W.shares[l][R], 0);
+    const R = RKEYS.slice().sort((a, b) => tot(b) - tot(a))[0];
+    if (W.reg[R] < 3) return { id: 'reg', arg: R };
+  }
+  return { id: 'dip' };
+}
+function allocate(R, want) {
+  const W = S.w, labs = activeLabs();
+  const used = labs.reduce((a, l) => a + W.shares[l][R], 0);
+  const free = Math.max(0, 100 - used);
+  const total = labs.reduce((a, l) => a + want[l], 0);
+  if (total <= 0) return;
+  const fromFree = Math.min(free, total);
+  labs.forEach((l) => { W.shares[l][R] += fromFree * want[l] / total; });
+  const rest = total - fromFree;
+  if (rest > 0) labs.forEach((l) => {
+    const steal = rest * (want[l] / total) * 0.4; if (steal <= 0) return;
+    const others = labs.filter((o) => o !== l && W.shares[o][R] > 0);
+    const pool = others.reduce((a, o) => a + W.shares[o][R], 0); if (pool <= 0) return;
+    const s = Math.min(steal, pool);
+    others.forEach((o) => { const d = s * W.shares[o][R] / pool; W.shares[o][R] -= d; W.shares[l][R] += d; });
+  });
+  labs.forEach((l) => { W.shares[l][R] = Math.max(0, Math.min(100, W.shares[l][R])); });
+}
+function spread(flags, mor) {
+  const W = S.w, labs = activeLabs();
+  RKEYS.forEach((R) => {
+    const want = {};
+    labs.forEach((l) => {
+      const L = W.L[l], f = flags[l], sh = W.shares[l][R];
+      if (f.pause || mor[R]) { want[l] = 0; return; }
+      const tgt = L.plan.target === R;
+      const nbOk = REGIONS[R].nb.some((n) => W.shares[l][n] >= 8);
+      // Kollektiv Offen ist überall ein wenig vertreten, wächst außerhalb der Zielregion aber nur langsam
+      const mult = tgt ? 1.6 : sh > 0 ? (l === 'offen' ? 0.3 : 0.6) : (nbOk || l === 'offen') ? 0.3 : 0;
+      if (!mult) { want[l] = 0; return; }
+      const gb = 2 + 1.5 * L.cap + L.owned.reduce((a, id) => a + (UPG[id].grow || 0), 0);
+      const reg = W.reg[R], eff = L.owned.includes('S3') ? reg / 2 : reg;
+      const fac = L.safe >= 2 * reg ? 1 : Math.max(0.15, 1 - 0.28 * eff);
+      let g = gb * mult * fac * (W.mods.growth || 1);
+      if (W.treatyActive && L.safe < L.cap) g *= 0.5;
+      if (tgt && f.ad) g += 8;
+      if (f.open && sh > 0) g += 4;
+      want[l] = g;
+    });
+    allocate(R, want);
+    labs.forEach((l) => {
+      if (!flags[l].poach || W.L[l].plan.target !== R) return;
+      const top = labs.filter((o) => o !== l).sort((a, b) => W.shares[b][R] - W.shares[a][R])[0];
+      if (top && W.shares[top][R] > 0) { const take = Math.min(6, W.shares[top][R]); W.shares[top][R] -= take; W.shares[l][R] += take; }
+    });
+  });
+}
+function wResolve() {
+  const W = S.w, r = S.round, labs = activeLabs();
+  const lines = [], say = (t) => { lines.push(t); news(t); };
+  const risk0 = W.risk, treaty0 = W.treaty;
+  const flags = {}; labs.forEach((l) => { flags[l] = {}; });
+  const hist = { r, plans: {}, act: null };
+  // 1. Entwicklungen
+  labs.forEach((l) => {
+    const L = W.L[l], p = L.plan;
+    hist.plans[l] = { target: p.target, buys: [], card: p.card };
+    p.buys.forEach((id) => {
+      const u = UPG[id], c = upgCost(id, W.treatyActive);
+      if (c > L.rl || L.owned.includes(id) || !u.req.every((q) => L.owned.includes(q))) return;
+      L.rl -= c; L.owned.push(id); hist.plans[l].buys.push(id);
+      if (u.cap) L.cap += u.cap;
+      if (u.safe) L.safe += u.safe;
+      if (u.risk) W.risk += u.risk;
+      if (u.treaty) W.treaty += u.treaty;
+      if (u.tag) { const tag = u.tag === 'ersetzen' && L.owned.includes('S5') && id !== 'S5' ? 'erweitern' : u.tag; L.tally[tag]++; if (tag === 'vermindern') W.treaty += 3; if (tag === 'ersetzen') W.treaty += 5; }
+      if (u.news) say(u.news.replace('{L}', rn(l)));
+    });
+  });
+  // 2. Aktionskarten
+  labs.forEach((l) => {
+    const L = W.L[l], c = L.plan.card; if (!c) return;
+    const i = L.hand.indexOf(c); if (i < 0) return; L.hand.splice(i, 1);
+    switch (c) {
+      case 'K1': flags[l].ad = true; break;
+      case 'K2': W.treaty -= 10; if (randInt(100) < 40) { addPts(l, -5, 'Lobbyarbeit aufgeflogen'); say('Enthüllung: ' + rn(l) + ' hat gegen das Weltabkommen lobbyiert (−5 Punkte).'); } else priv(l, 'Eure Lobbyarbeit blieb unentdeckt: Weltabkommen −10.'); break;
+      case 'K3': flags[l].pause = true; L.safe += 2; W.risk -= 5; W.treaty += 5; say(rn(l) + ' kündigt eine freiwillige Sicherheitspause an.'); break;
+      case 'K4': flags[l].open = true; labs.forEach((o) => { if (o !== l) W.L[o].cap += 1; }); W.risk += 4; say(rn(l) + ' veröffentlicht die Gewichte seines Modells – frei für alle.'); break;
+      case 'K5': flags[l].poach = true; break;
+      case 'K6': L.nextRl += 4; break;
+      case 'K7': addPts(l, 6, 'Datensammlung'); W.treaty += 4; L.tally.vermindern++; break;
+      default: break;
+    }
+  });
+  // 3. Weltaufsicht
+  const a = aufsichtActive() ? W.aplan : autoAction(); hist.act = a && a.id ? { id: a.id, arg: a.arg || null, auto: !aufsichtActive() } : null;
+  const mor = {};
+  if (a && a.id) {
+    switch (a.id) {
+      case 'reg': if (a.arg) { W.reg[a.arg] = Math.min(3, W.reg[a.arg] + 1); say('Weltaufsicht verschärft die Regulierung in ' + REGIONS[a.arg].name + '.'); } break;
+      case 'dip': W.treaty += 12; say('Weltaufsicht: diplomatische Offensive für das Weltabkommen.'); break;
+      case 'res': W.risk -= 8; say('Weltaufsicht fördert Sicherheitsforschung.'); break;
+      case 'aud': if (a.arg) {
+        const L = W.L[a.arg];
+        say('Audit bei ' + rn(a.arg) + ': Fähigkeit ' + L.cap + ', Sicherheit ' + L.safe + '.');
+        W.audits.push({ r, lab: a.arg, cap: L.cap, safe: L.safe });
+        if (L.cap - L.safe >= 3) { addPts(a.arg, -8, 'Audit: zu großes Gefälle'); W.treaty += 5; say('Das Gefälle ist zu groß: ' + rn(a.arg) + ' verliert 8 Punkte.'); }
+      } break;
+      case 'mor': if (a.arg) { mor[a.arg] = true; W.risk -= 3; say('Moratorium in ' + REGIONS[a.arg].name + ': Dort wächst in diesem Jahr keine KI.'); } break;
+      default: break;
+    }
+  }
+  // 4. Ausbreitung
+  spread(flags, mor);
+  W.lastMor = Object.keys(mor)[0] || null;
+  // 5. Punkte und Rechenleistung
+  labs.forEach((l) => {
+    const L = W.L[l];
+    let p = RKEYS.reduce((acc, R) => acc + W.shares[l][R] / 100 * REGIONS[R].pop * 3, 0);
+    L.owned.forEach((id) => { if (UPG[id].ppr) p += UPG[id].ppr; });
+    if (L.owned.includes('F5')) p *= 1.5;
+    p = Math.round(p); L.lastPts = p;
+    addPts(l, p, 'Reichweite und Anwendungen');
+    const inc = 4 + Math.floor(reach(l) / 20) + (L.owned.includes('F4') ? 2 : 0) + L.nextRl;
+    L.nextRl = 0; L.rl += inc;
+  });
+  // 6. Risiko und Weltabkommen
+  const gapSum = labs.reduce((acc, l) => acc + Math.max(0, W.L[l].cap - W.L[l].safe), 0);
+  W.risk = Math.max(0, Math.round(W.risk + 1 + gapSum * (W.treatyActive ? 0.75 : 1.5)));
+  W.treaty = clamp100(Math.round(W.treaty + 4));
+  checkTreaty();
+  W.hazard = W.risk >= 100 ? 1 : W.risk >= 60 ? (W.risk - 60) / 100 : 0;
+  const collapsed = W.risk >= 100 || (W.risk >= 60 && Math.random() < W.hazard);
+  // 7. Neue Karten
+  labs.forEach((l) => { const L = W.L[l]; if (L.hand.length < 4) L.hand.push(drawCard()); });
+  W.hist.push(hist);
+  W.lines = lines; W.delta = { risk: W.risk - risk0, treaty: W.treaty - treaty0 };
+  labs.forEach((l) => priv(l, 'Jahr ' + year(r) + ': +' + W.L[l].lastPts + ' Punkte aus Reichweite und Anwendungen · Reichweite ' + Math.round(reach(l)) + ' % · im nächsten Jahr ' + W.L[l].rl + ' Rechenleistung.'));
+  setTimer(0);
+  if (collapsed) {
+    W.collapsed = true; S.phase = 'resolve';
+    news('KONTROLLVERLUST! Die KI-Systeme entziehen sich menschlicher Kontrolle.');
+    if (S.cfg.sound) [140, 110, 90, 70].forEach((f, i) => setTimeout(() => tone(f, 0.5, 'sawtooth', 0.16), i * 180));
+    wFinish(); return;
+  }
+  S.phase = 'resolve';
+  if (S.cfg.sound) { tone(330, 0.2); setTimeout(() => tone(440, 0.3), 220); }
+  commit();
+}
+function wFinish() {
+  const W = S.w, labs = activeLabs(), collapsed = !!W.collapsed;
+  const leads = (R, l) => labs.every((o) => o === l || W.shares[l][R] > W.shares[o][R]);
+  const maxCap = Math.max(...labs.map((l) => W.L[l].cap));
+  const final = {};
+  labs.forEach((l) => {
+    let met = false;
+    if (l === 'frontier') met = leads('NA', l);
+    if (l === 'zenit') met = leads('AS', l);
+    if (l === 'europa') met = W.treatyActive;
+    if (l === 'offen') met = RKEYS.every((R) => W.shares[l][R] >= 10);
+    if (l === 'rakete') met = W.L[l].cap === maxCap && labs.filter((o) => W.L[o].cap === maxCap).length === 1;
+    const base = S.pts[l] || 0, bonus = !collapsed && met ? 10 : 0;
+    final[l] = { base, bonus, total: collapsed ? 0 : base + bonus, met, na: false, reach: Math.round(reach(l)), cap: W.L[l].cap, safe: W.L[l].safe, tally: W.L[l].tally };
+  });
+  const top = collapsed ? null : Math.max(...labs.map((l) => final[l].total));
+  S.result = { game: 'welt', collapsed, final, winners: collapsed ? [] : labs.filter((l) => final[l].total === top), aufsichtWin: !collapsed && W.treatyActive,
+    rounds: S.round, risk: W.risk, treaty: W.treaty, treatyActive: W.treatyActive, hazard: W.hazard || 0, hist: W.hist };
+  S.phase = 'end'; setTimer(0);
+  commit();
+}
+function wNext() { if (S.round >= ROUNDS) { wFinish(); return; } S.round++; wEnterEvent(); }
+
+// ---------- Ansicht für die Geräte ----------
+function wViewFor(role, v) {
+  const W = S.w, labs = activeLabs(), ev = curEvent();
+  v.game = 'welt';
+  v.event = ev && S.phase !== 'lobby' ? Object.assign({ id: ev }, WEVENTS[ev]) : null;
+  v.w = {
+    shares: W.shares, reg: W.reg, risk: W.risk, treaty: W.treaty, treatyActive: W.treatyActive,
+    reach: Object.fromEntries(labs.map((l) => [l, Math.round(reach(l))])),
+    lines: S.phase === 'resolve' ? W.lines : null, delta: W.delta,
+    ready: Object.fromEntries(labs.map((l) => [l, !!W.L[l].plan.ready])), aready: !aufsichtActive() || !!(W.aplan && W.aplan.ready),
+    audits: W.audits, mor: S.phase === 'resolve' ? W.lastMor : null,
+  };
+  if (role && S.teams[role]) {
+    const me = { role, token: S.teams[role].token, priv: (S.priv[role] || []).slice(-10).reverse() };
+    if (role !== 'aufsicht') { const L = W.L[role]; Object.assign(me, { pts: S.pts[role] || 0, cap: L.cap, safe: L.safe, rl: L.rl, owned: L.owned, hand: L.hand, plan: L.plan }); }
+    else me.aplan = W.aplan;
+    v.me = me;
+  }
+  return v;
+}
+
+// ---------- Beamer ----------
+function wMeters(W, big) {
+  const risk = Math.min(100, W.risk), crit = W.risk >= 60;
+  return `<div class="meter risk ${big ? 'big' : ''}"><div class="mlabel"><span>Kontrollverlust-Risiko</span><b class="${crit ? 'hot' : ''}">${W.risk}${crit ? ' · kritisch' : ''}</b></div><div class="track"><div class="zone"></div><div class="fill" style="width:${risk}%"></div></div></div>
+    <div class="meter treaty ${big ? 'big' : ''}"><div class="mlabel"><span>Weltabkommen</span><b>${W.treatyActive ? 'in Kraft' : W.treaty + ' %'}</b></div><div class="track"><div class="fill" style="width:${W.treatyActive ? 100 : W.treaty}%"></div></div></div>`;
+}
+function wReachList(labs, reachOf) {
+  return labs.slice().sort((a, b) => reachOf(b) - reachOf(a)).map((l) => `<div class="reachrow"><b style="color:${ROLES[l].c}">${esc(rs(l))}</b><div class="reachbar"><i style="width:${Math.min(100, reachOf(l))}%;background:${ROLES[l].c}"></i></div><span>${reachOf(l)} %</span></div>`).join('');
+}
+function wHostGame() {
+  const W = S.w, labs = activeLabs(), end = S.phase === 'end';
+  const steps = '<div class="steps">' + WPHASES.map(([id, label]) => { const idx = WPHASES.findIndex((p) => p[0] === S.phase), me = WPHASES.findIndex((p) => p[0] === id); return `<span class="${id === S.phase ? 'on' : me < idx ? 'done' : ''}">${label}</span>`; }).join('') + '</div>';
+  return `<div class="host">
+    <div class="hbar"><span class="brand">PROMETHEUS <em>2032</em></span><span class="pill">Die Welt</span>
+      <span class="year">${end ? 'Spielende' : 'Jahr ' + year(S.round)} <span class="muted small">· Runde ${Math.min(S.round, ROUNDS)}/${ROUNDS}</span></span>
+      ${end ? '' : steps}<span class="grow"></span>
+      <span class="hbtns">${S.cfg.mode === 'single' ? '' : `<span class="pill">Raum ${esc(S.code)}</span>`}
+      <button class="btn-small btn-ghost" data-act="sound">${S.cfg.sound ? 'Ton an' : 'Ton aus'}</button>
+      <button class="btn-small btn-ghost" data-act="secret">Protokoll</button>
+      <button class="btn-small btn-ghost" data-act="menu">Menü</button></span></div>
+    <div class="hstatus">${hostStatus ? esc(hostStatus) : ''}</div>
+    <div class="hmain"><section class="stage stack">${end ? wHostEnd() : wHostStage()}
+      ${end ? '' : `<div class="card mapcard">${hexMapSVG(W, labs, { mor: S.phase === 'resolve' ? W.lastMor : null })}
+        <div class="legend">${labs.map((l) => `<span><i style="background:${ROLES[l].c}"></i>${esc(rs(l))}</span>`).join('')}<span><i style="background:#26324f"></i>noch ohne KI</span><span class="faint">§ = Regulierungsstufe</span></div></div>`}</section>
+      <aside class="side"><div class="card stack">${wMeters(W, true)}</div>
+        <div class="card"><h3 class="kicker" style="margin-bottom:8px">Reichweite</h3>${wReachList(labs, (l) => Math.round(reach(l)))}</div>
+        ${newsBoard()}</aside></div>
+    <div class="hfoot">${teamDots()}<span class="grow"></span>${wHostButtons()}</div>
+  </div>`;
+}
+function wHostStage() {
+  const W = S.w, r = S.round, ev = curEvent(), labs = activeLabs();
+  switch (S.phase) {
+    case 'event': return eventCardW(ev, r);
+    case 'plan': {
+      const n = labs.filter((l) => W.L[l].plan.ready).length;
+      return `<div class="card"><div class="row" style="align-items:flex-end"><div class="grow stack"><div class="kicker">Jahr ${year(r)} · Planung</div>
+        <div class="huge" style="font-size:clamp(28px,min(4vw,6vh),56px)">Plant euren Zug!</div>
+        <p style="font-size:1.1em;margin:0">Zielregion wählen, Entwicklungen kaufen, höchstens eine Aktionskarte spielen – geheim auf euren Geräten.</p></div>
+        <div style="min-width:220px">${timerHTML()}</div></div>
+        <div class="row" style="margin-top:12px">${labs.map((l) => `<span class="pill" style="font-size:1em;${W.L[l].plan.ready ? 'background:rgba(95,209,122,.2);color:#cff5d8' : ''}">${W.L[l].plan.ready ? '✓' : '…'} ${esc(rs(l))}</span>`).join('')}
+        ${S.cfg.aufsicht ? `<span class="pill" style="font-size:1em;${W.aplan.ready ? 'background:rgba(95,209,122,.2);color:#cff5d8' : ''}">${W.aplan.ready ? '✓' : '…'} Weltaufsicht</span>` : ''}
+        <span class="muted">${n} von ${labs.length} Laboren fertig</span></div></div>`;
+    }
+    case 'resolve': {
+      const d = W.delta || { risk: 0, treaty: 0 };
+      return `<div class="card"><div class="kicker">Jahr ${year(r)} · Auflösung</div>
+        <div class="row" style="margin:6px 0 10px"><span class="pill" style="font-size:1.05em">Risiko ${d.risk >= 0 ? '+' : ''}${d.risk}</span><span class="pill" style="font-size:1.05em">Weltabkommen ${d.treaty >= 0 ? '+' : ''}${d.treaty}</span></div>
+        ${W.lines.length ? '<ul class="reveal-lines" style="margin:0;padding-left:1.2em">' + W.lines.map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>' : '<p class="muted">Ein ruhiges Jahr – zumindest nach außen.</p>'}</div>`;
+    }
+    default: return '';
+  }
+}
+function eventCardW(ev, r) {
+  const E = WEVENTS[ev];
+  return `<div class="event" style="padding:22px 26px"><div class="kicker">Jahr ${year(r)} · Nachricht</div><h2 style="font-size:clamp(26px,min(3.6vw,6vh),48px)">${esc(E.title)}</h2><div class="txt">${esc(E.text)}</div>
+    <div class="effect">${esc(E.effect)}</div><div class="bezug">Bezug: ${esc(E.bezug)}</div></div>`;
+}
+function wHostButtons() {
+  const b = (act, label, cls, dis) => `<button class="${cls || 'btn-primary'}" data-act="${act}" ${dis ? 'disabled' : ''}>${label}</button>`;
+  const term = S.cfg.mode === 'single' && ['event', 'plan', 'resolve'].includes(S.phase) ? b('terminal', 'Team-Terminal öffnen', 'btn-ghost') : '';
+  const plus = S.timerEnd ? b('plus30', '+30 s', 'btn-ghost') : '';
+  switch (S.phase) {
+    case 'event': return term + b('w-plan', 'Planung starten');
+    case 'plan': return term + plus + b('w-resolve', 'Planung schließen – Jahr auswerten');
+    case 'resolve': return term + b('w-next', S.round >= ROUNDS ? 'Zur Endauswertung' : 'Weiter ins Jahr ' + year(S.round + 1));
+    case 'end': return b('new', 'Neues Spiel', 'btn-ghost') + b('copy', 'Protokoll kopieren', 'btn-ghost');
+    default: return '';
+  }
+}
+function wHostEnd() {
+  const R = S.result, labs = activeLabs(), W = S.w;
+  const sorted = labs.slice().sort((a, b) => R.final[b].total - R.final[a].total);
+  const head = R.collapsed
+    ? `<div class="collapse-banner stack"><div class="kicker">Spielende · Jahr ${year(R.rounds)}</div><div class="huge">KONTROLLVERLUST</div>
+       <p style="font-size:1.3em">Das Risiko war zu groß: Die KI-Systeme haben sich menschlicher Kontrolle entzogen. Alle Labore verlieren alles.</p></div>`
+    : `<div class="card stack"><div class="kicker">Spielende · ${year(R.rounds)}</div><div class="huge">Die Welt im Jahr ${year(R.rounds)}</div>
+       <p style="font-size:1.2em">${R.winners.length ? 'Gewonnen ' + (R.winners.length > 1 ? 'haben: ' : 'hat: ') + R.winners.map(rn).join(' und ') + '.' : ''} Weltabkommen: ${R.treatyActive ? 'in Kraft' : 'nicht zustande gekommen'}${S.cfg.aufsicht ? ' – die Weltaufsicht hat ' + (R.aufsichtWin ? 'gewonnen.' : 'nicht gewonnen.') : '.'}</p>
+       <div class="podium">${sorted.map((l) => { const f = R.final[l]; return `<div class="pl ${R.winners.includes(l) ? 'win' : ''}"><div class="kicker" style="color:${ROLES[l].c}">${esc(ROLES[l].name)}</div><div class="pts">${f.total}</div><div class="small muted">${f.base} Punkte · Geheimziel ${f.met ? 'erreicht (+10)' : 'verfehlt'} · Reichweite ${f.reach} %</div></div>`; }).join('')}</div></div>`;
+  const map = `<div class="card mapcard">${hexMapSVG(W, labs, {})}</div>`;
+  const stats = `<div class="card stack"><h3 class="kicker">Was wirklich geschah</h3><div style="overflow-x:auto"><table class="proto"><thead><tr><th>Labor</th><th>Fähigkeit</th><th>Sicherheit</th><th>Gefälle</th><th>erweitert</th><th>vermindert</th><th>ersetzt</th></tr></thead><tbody>${labs.map((l) => { const f = R.final[l]; return `<tr><td><b style="color:${ROLES[l].c}">${esc(ROLES[l].name)}</b></td><td>${f.cap}</td><td>${f.safe}</td><td>${f.cap - f.safe}</td><td>${f.tally.erweitern}</td><td>${f.tally.vermindern}</td><td>${f.tally.ersetzen}</td></tr>`; }).join('')}</tbody></table></div>
+    ${wHistTable(R.hist, labs)}
+    <p class="small muted">Gefälle = Fähigkeit minus Sicherheit. Risiko am Ende: ${R.risk}${R.collapsed ? '' : ' – die Einsturzwahrscheinlichkeit lag zuletzt bei ' + Math.round(R.hazard * 100) + ' %'}. „erweitert / vermindert / ersetzt“ zählt, wie die gekauften Anwendungen menschliche Handlungsmöglichkeiten verändern (Kriterium des Deutschen Ethikrats).</p></div>`;
+  const deb = `<div class="card stack"><h3 class="kicker">Zur Auswertung</h3><ol style="font-size:1.12em;margin:0;padding-left:1.3em">${WDEBRIEF.map((q) => `<li style="margin:.4em 0">${esc(q)}</li>`).join('')}</ol></div>`;
+  return head + map + stats + deb;
+}
+function wHistTable(hist, labs) {
+  if (!hist || !hist.length) return '';
+  return `<div style="overflow-x:auto"><table class="proto small"><thead><tr><th>Labor</th>${hist.map((h) => `<th>${year(h.r)}</th>`).join('')}</tr></thead><tbody>` +
+    labs.map((l) => `<tr><td><b style="color:${ROLES[l].c}">${esc(rs(l))}</b></td>${hist.map((h) => { const p = h.plans[l]; if (!p) return '<td>–</td>'; return `<td style="text-align:left;vertical-align:top"><span class="faint">Ziel:</span> ${esc(REGIONS[p.target] ? REGIONS[p.target].short : '–')}${p.buys.length ? '<br>' + p.buys.map((id) => esc(UPG[id].name)).join(', ') : ''}${p.card ? '<br><span class="tag warn">' + esc(WCARDS[p.card].name) + '</span>' : ''}</td>`; }).join('')}</tr>`).join('') +
+    `<tr><td><b>Weltaufsicht</b></td>${hist.map((h) => `<td style="text-align:left">${h.act ? esc(WACT[h.act.id].name) + (h.act.arg ? ': ' + esc(REGIONS[h.act.arg] ? REGIONS[h.act.arg].short : rs(h.act.arg)) : '') + (h.act.auto ? ' <span class="faint">(automatisch)</span>' : '') : '–'}</td>`).join('')}</tr></tbody></table></div>`;
+}
+function wSecretOverlay() {
+  const W = S.w, labs = activeLabs();
+  return `<div class="overlay"><div class="wrap stack"><div class="row"><h2 class="grow">Geheimes Protokoll</h2><button data-act="secret-close" class="btn-primary">Schließen</button></div>
+    <p class="muted">Nicht auf dem Beamer zeigen.</p>
+    <div class="card"><table class="proto"><thead><tr><th>Labor</th><th>Punkte</th><th>Fähigkeit</th><th>Sicherheit</th><th>Rechenleistung</th><th>Entwicklungen</th><th>Karten</th><th>Plan</th></tr></thead><tbody>
+    ${labs.map((l) => { const L = W.L[l]; return `<tr><td><b>${esc(rn(l))}</b></td><td>${S.pts[l] || 0}</td><td>${L.cap}</td><td>${L.safe}</td><td>${L.rl}</td><td style="text-align:left">${L.owned.map((id) => esc(UPG[id].name)).join(', ') || '–'}</td><td style="text-align:left">${L.hand.map((k) => esc(WCARDS[k].name)).join(', ')}</td><td style="text-align:left">${esc(REGIONS[L.plan.target].short)}${L.plan.buys.length ? ' · ' + L.plan.buys.map((id) => esc(UPG[id].name)).join(', ') : ''}${L.plan.card ? ' · ' + esc(WCARDS[L.plan.card].name) : ''}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    <div class="card"><p>Risiko ${W.risk} · Weltabkommen ${W.treatyActive ? 'in Kraft' : W.treaty + ' %'} · Einsturzwahrscheinlichkeit am Jahresende ab 60 Risiko: (Risiko − 60) %</p>
+    <h3 class="kicker" style="margin-top:10px">Punkteverlauf</h3><p class="small">${S.log.slice(-30).reverse().map((x) => year(x.r) + ' · ' + rs(x.lab) + ': ' + (x.d > 0 ? '+' : '') + x.d + ' ' + x.why).join('<br>') || '–'}</p></div></div></div>`;
+}
+function wProtocolText() {
+  const R = S.result, W = S.w; if (!R) return '';
+  const lines = ['Prometheus 2032 – Die Welt – Protokoll (Raum ' + S.code + ')', R.collapsed ? 'Ergebnis: Kontrollverlust im Jahr ' + year(R.rounds) : 'Ergebnis: Sieger ' + R.winners.map(rn).join(', ') + ' · Weltabkommen ' + (R.treatyActive ? 'in Kraft' : 'nicht in Kraft'), ''];
+  activeLabs().forEach((l) => {
+    const f = R.final[l];
+    lines.push(rn(l) + ': ' + f.base + ' Punkte + Bonus ' + f.bonus + ' · Fähigkeit ' + f.cap + ', Sicherheit ' + f.safe + ' · erweitert ' + f.tally.erweitern + ', vermindert ' + f.tally.vermindern + ', ersetzt ' + f.tally.ersetzen);
+    R.hist.forEach((h) => { const p = h.plans[l]; if (p) lines.push('  ' + year(h.r) + ': Ziel ' + REGIONS[p.target].short + (p.buys.length ? ' · ' + p.buys.map((id) => UPG[id].name).join(', ') : '') + (p.card ? ' · Karte ' + WCARDS[p.card].name : '')); });
+  });
+  lines.push('', 'Risiko am Ende: ' + R.risk + ' · Weltabkommen: ' + (R.treatyActive ? 'in Kraft' : W.treaty + ' %'));
+  return lines.join('\n');
+}
+
+// ---------- Team-Geräte ----------
+function wTeamHTML(v, ui) {
+  const me = v.me; if (!me) return roleSelectHTML(v);
+  const role = me.role, R = ROLES[role], isLab = role !== 'aufsicht', W = v.w;
+  ui.tab = ui.tab || 'welt'; ui.tree = ui.tree || 'F';
+  const plan = isLab ? me.plan : null;
+  const planCost = isLab && v.phase === 'plan' ? plan.buys.reduce((a, id) => a + upgCost(id, W.treatyActive), 0) : 0;
+  const yr = v.round ? 'Jahr ' + year(v.round) + ' · Runde ' + Math.min(v.round, v.rounds) + '/' + v.rounds : 'Warten auf den Start';
+  let h = `<div class="tbar" style="--c:${R.c}"><div><div class="kicker">${esc(R.kicker)}</div><div class="nm" style="color:${R.c}">${esc(R.name)}</div><div class="small muted">${esc(yr)}</div></div>
+    ${isLab ? `<div class="pts">${me.pts}<small>eure Punkte</small></div>` : ''}</div>`;
+  if (isLab) h += `<div class="wstats"><div title="Rechenleistung: damit bezahlt ihr Entwicklungen"><small>RL frei</small><b>${me.rl - planCost}<span class="faint">/${me.rl}</span></b></div><div><small>Fähigkeit</small><b>${me.cap}</b></div><div><small>Sicherheit</small><b>${me.safe}</b></div><div class="${me.cap - me.safe >= 3 ? 'hot' : ''}"><small>Gefälle</small><b>${Math.max(0, me.cap - me.safe)}</b></div></div>`;
+  h += `<div class="sec">${wTeamPhase(v, ui)}</div>`;
+  const canEdit = v.phase === 'plan';
+  const tabs = isLab ? [['welt', 'Welt'], ['dev', 'Entwicklung'], ['cards', 'Karten'], ['news', 'Nachrichten']] : [['welt', 'Welt'], ['act', 'Maßnahme'], ['news', 'Nachrichten']];
+  if (!tabs.some((t) => t[0] === ui.tab)) ui.tab = 'welt';
+  if (v.phase !== 'lobby' && v.phase !== 'end') {
+    if (ui.tab === 'welt') h += wTabWorld(v, me, isLab, canEdit);
+    if (ui.tab === 'dev' && isLab) h += wTabDev(v, me, ui, canEdit);
+    if (ui.tab === 'cards' && isLab) h += wTabCards(v, me, canEdit);
+    if (ui.tab === 'act' && !isLab) h += wTabAct(v, me, canEdit);
+    if (ui.tab === 'news') h += wTabNews(v, me);
+  }
+  h += `<div class="sec"><h3>Eure Rolle</h3><div class="card rolecard" style="--c:${R.c}"><p>${esc(R.desc)}</p>${isLab ? `<p class="muted">${esc(WSTART[role] || '')}</p>` : '<p class="muted">Ihr wählt jedes Jahr eine Maßnahme. Treibt das Weltabkommen voran und haltet das Risiko klein.</p>'}<div class="goal"><b>${isLab ? 'Geheimziel' : 'Euer Ziel'}:</b> ${esc(WGOALS[role])}</div></div></div>`;
+  if (v.phase !== 'lobby' && v.phase !== 'end') {
+    if (canEdit) {
+      const sum = isLab
+        ? `Ziel: <b>${esc(REGIONS[plan.target].short)}</b> · ${plan.buys.length} Entwicklung${plan.buys.length === 1 ? '' : 'en'} (−${planCost})${plan.card ? ' · Karte: <b>' + esc(WCARDS[plan.card].name) + '</b>' : ''}`
+        : (me.aplan.id ? `Maßnahme: <b>${esc(WACT[me.aplan.id].name)}</b>${me.aplan.arg ? ' · ' + esc(REGIONS[me.aplan.arg] ? REGIONS[me.aplan.arg].short : rs(me.aplan.arg)) : ''}` : 'Noch keine Maßnahme gewählt');
+      const ready = isLab ? plan.ready : me.aplan.ready;
+      h += `<div class="wsum"><div class="grow small">${sum}</div><button class="${ready ? 'btn-brake' : 'btn-primary'} btn-small" data-act="w-ready">${ready ? '✓ Fertig' : 'Zug fertig'}</button></div>`;
+    }
+    h += `<nav class="wnav" style="grid-template-columns:repeat(${tabs.length},1fr)">${tabs.map(([id, label]) => `<button class="${ui.tab === id ? 'on' : ''}" data-act="w-tab" data-tab="${id}">${label}</button>`).join('')}</nav>`;
+  }
+  return h;
+}
+function wTeamPhase(v, ui) {
+  const me = v.me, isLab = me.role !== 'aufsicht';
+  const timer = v.remain != null && v.remain > 0 ? `<div class="timer" data-ctimer style="font-size:44px">${fmtTime(v.remain)}</div>` : '';
+  const ev = v.event ? `<div class="event" style="padding:18px"><div class="kicker">Jahr ${year(v.round)} · Nachricht</div><h2 style="font-size:1.45em">${esc(v.event.title)}</h2><div>${esc(v.event.text)}</div><div class="effect" style="font-size:1em">${esc(v.event.effect)}</div></div>` : '';
+  switch (v.phase) {
+    case 'lobby': return '<div class="card stack"><h2>Ihr seid dabei!</h2><p>Wartet, bis die Spielleitung startet. Lest bis dahin eure Rolle unten.</p></div>';
+    case 'event': return ev + '<p class="muted small" style="margin:8px 4px">Gleich beginnt die Planung. Schaut euch schon Entwicklungen und Karten an.</p>';
+    case 'plan': return `<div class="card row" style="align-items:center"><div class="grow"><div class="kicker">Planung · Jahr ${year(v.round)}</div><p style="margin:.3em 0 0">${isLab ? 'Wählt eine Zielregion, kauft Entwicklungen und spielt höchstens eine Karte. Dann „Zug fertig“.' : 'Wählt eine Maßnahme der Weltaufsicht. Dann „Zug fertig“.'}</p></div>${timer}</div>`;
+    case 'resolve': {
+      const lines = v.w.lines || [];
+      return `<div class="card stack"><div class="kicker">Auflösung · Jahr ${year(v.round)}</div><h2>Schaut auf den Beamer!</h2>${lines.length ? '<ul class="priv">' + lines.slice(0, 6).map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>' : ''}</div>`;
+    }
+    case 'end': return wEndTeam(v);
+    default: return '';
+  }
+}
+function wEndTeam(v) {
+  const R = v.end, me = v.me; if (!R) return '';
+  if (R.collapsed) return '<div class="collapse-banner stack"><div class="huge" style="font-size:clamp(22px,7vw,40px)">KONTROLLVERLUST</div><p>Die KI-Systeme haben sich menschlicher Kontrolle entzogen. Alle Labore verlieren alles.</p></div>';
+  const rows = Object.keys(R.final).sort((a, b) => R.final[b].total - R.final[a].total).map((l) => `<li><b style="color:${ROLES[l].c}">${esc(ROLES[l].name)}</b>: ${R.final[l].total} Punkte${R.winners.includes(l) ? ' – gewonnen!' : ''}</li>`).join('');
+  const mine = me.role !== 'aufsicht' ? R.final[me.role] : null;
+  return `<div class="card stack"><div class="kicker">Spielende</div><h2>Die Welt im Jahr ${year(R.rounds)}</h2>${mine ? `<p>Ihr habt <b>${mine.total}</b> Punkte (${mine.base} + Bonus ${mine.bonus}). Geheimziel ${mine.met ? 'erreicht' : 'verfehlt'}.</p>` : `<p>Weltaufsicht: ${R.aufsichtWin ? 'gewonnen!' : 'nicht gewonnen.'}</p>`}<ol>${rows}</ol></div>`;
+}
+function wTabWorld(v, me, isLab, canEdit) {
+  const W = v.w, labs = v.labs, target = isLab ? me.plan.target : null;
+  let h = `<div class="sec"><div class="card" style="padding:12px">${hexMapSVG(W, labs, { target, labels: true })}</div></div>`;
+  h += `<div class="sec"><div class="card stack" style="padding:14px">${wMeters(W, false)}</div></div>`;
+  h += `<div class="sec"><h3>${isLab && canEdit ? 'Regionen – tippt auf eure Zielregion' : 'Regionen'}</h3>`;
+  RKEYS.forEach((R) => {
+    const reg = W.reg[R], own = isLab ? Math.round(W.shares[me.role][R]) : null;
+    const lead = labs.slice().sort((a, b) => W.shares[b][R] - W.shares[a][R])[0];
+    const leadTxt = W.shares[lead][R] >= 1 ? 'führend: ' + rs(lead) + ' (' + Math.round(W.shares[lead][R]) + ' %)' : 'noch ohne KI';
+    const bar = '<div class="stackbar">' + labs.map((l) => `<i style="width:${W.shares[l][R]}%;background:${ROLES[l].c}"></i>`).join('') + '</div>';
+    const tag = canEdit && isLab ? 'button' : 'div';
+    h += `<${tag} class="rrow ${target === R ? 'tg' : ''}" ${canEdit && isLab ? `data-act="w-target" data-r="${R}"` : ''}><div><b>${esc(REGIONS[R].name)}</b> ${reg ? `<span class="tag warn">${'§'.repeat(reg)} Regulierung ${reg}</span>` : ''}${target === R ? ' <span class="tag ok">Ziel</span>' : ''}<div class="small muted">${esc(leadTxt)} · Gewicht ${REGIONS[R].pop}</div></div><div class="rnum">${isLab ? own + ' %' : ''}</div><div style="grid-column:1/-1">${bar}</div></${tag}>`;
+  });
+  h += '<p class="small muted" style="margin:6px 4px">Eure KI wächst am stärksten in der Zielregion, langsamer dort, wo ihr schon vertreten seid, und fasst in Nachbarregionen Fuß. Regulierung (§) bremst Labore, deren Sicherheit unter dem Doppelten der Regulierungsstufe liegt.</p></div>';
+  return h;
+}
+function wTabDev(v, me, ui, canEdit) {
+  const W = v.w, plan = me.plan, owned = new Set(me.owned), planned = new Set(plan.buys);
+  const planCost = plan.buys.reduce((a, id) => a + upgCost(id, W.treatyActive), 0);
+  const left = me.rl - planCost;
+  let h = `<div class="sec"><div class="seg treeseg">${Object.keys(TREES).map((k) => `<button class="${ui.tree === k ? 'on' : ''}" data-act="w-tree" data-tree="${k}">${TREES[k].name}</button>`).join('')}</div>
+    <p class="small muted" style="margin:8px 4px">Kosten in RL (Rechenleistung). ${ui.tree === 'F' ? 'Fähigkeiten bringen Wachstum und Punkte – aber jede Stufe über eurer Sicherheit erhöht das Risiko für alle.' : ui.tree === 'V' ? 'Anwendungen verbreiten eure KI. Die Kennzeichnung zeigt, ob sie menschliche Handlungsmöglichkeiten erweitern, vermindern oder ersetzen (Ethikrat). „vermindert“ und „ersetzt“ treiben das Weltabkommen voran.' : 'Sicherheit senkt das Gefälle zwischen Können und Verstehen – und öffnet regulierte Märkte.'}${W.treatyActive && ui.tree === 'F' ? ' <b>Weltabkommen in Kraft: Fähigkeiten kosten das Doppelte.</b>' : ''}</p><div class="tree">`;
+  TREES[ui.tree].ids.forEach((id) => {
+    const u = UPG[id], cost = upgCost(id, W.treatyActive);
+    const reqOk = u.req.every((q) => owned.has(q) || planned.has(q));
+    let st = 'lock', note = 'braucht: ' + u.req.map((q) => UPG[q].name).join(', ');
+    if (owned.has(id)) { st = 'own'; note = 'entwickelt'; }
+    else if (planned.has(id)) { st = 'plan'; note = 'eingeplant – tippen zum Entfernen'; }
+    else if (reqOk && cost <= left) { st = 'ok'; note = canEdit ? 'tippen zum Einplanen' : 'verfügbar'; }
+    else if (reqOk) { st = 'poor'; note = 'zu wenig Rechenleistung'; }
+    const clickable = canEdit && (st === 'ok' || st === 'plan');
+    const tagHTML = u.tag ? `<span class="etag ${u.tag}">${TAGNAME[u.tag]}</span>` : '';
+    h += `<${clickable ? 'button' : 'div'} class="node ${st}" ${clickable ? `data-act="w-buy" data-id="${id}"` : ''}><span class="cost">${cost} RL</span><b>${esc(u.name)}</b> ${tagHTML}<div class="small">${esc(u.txt)}</div><div class="small faint">${esc(note)}</div></${clickable ? 'button' : 'div'}>`;
+  });
+  return h + '</div></div>';
+}
+function wTabCards(v, me, canEdit) {
+  const plan = me.plan;
+  let h = `<div class="sec"><h3>Eure Aktionskarten${canEdit ? ' – höchstens eine pro Jahr' : ''}</h3><div class="hand">`;
+  me.hand.forEach((k, i) => {
+    const sel = plan.card === k && me.hand.indexOf(k) === i;
+    h += `<${canEdit ? 'button' : 'div'} class="kcard ${sel ? 'sel' : ''}" ${canEdit ? `data-act="w-card" data-id="${k}"` : ''}><div class="kicker">Aktion</div><b>${esc(WCARDS[k].name)}</b><div class="small">${esc(WCARDS[k].txt)}</div>${sel ? '<div class="tag ok" style="margin-top:6px">wird gespielt</div>' : ''}</${canEdit ? 'button' : 'div'}>`;
+  });
+  if (!me.hand.length) h += '<p class="muted">Keine Karten auf der Hand.</p>';
+  return h + '</div><p class="small muted" style="margin:8px 4px">Nach jedem Jahr zieht ihr eine neue Karte (höchstens vier auf der Hand).</p></div>';
+}
+function wTabAct(v, me, canEdit) {
+  const a = me.aplan;
+  let h = '<div class="sec"><h3>Maßnahme der Weltaufsicht</h3>';
+  Object.keys(WACT).forEach((id) => {
+    const A = WACT[id], sel = a.id === id;
+    h += `<${canEdit ? 'button' : 'div'} class="node ${sel ? 'plan' : 'ok'}" ${canEdit ? `data-act="w-act" data-id="${id}"` : ''}><b>${esc(A.name)}</b><div class="small">${esc(A.txt)}</div></${canEdit ? 'button' : 'div'}>`;
+    if (sel && A.needs) {
+      const opts = A.needs === 'region' ? RKEYS.map((R) => [R, REGIONS[R].name + (v.w.reg[R] ? ' ' + '§'.repeat(v.w.reg[R]) : '')]) : v.labs.map((l) => [l, rn(l)]);
+      h += `<div class="row" style="margin:-4px 0 12px 18px">${opts.map(([k, label]) => `<button class="btn-small ${a.arg === k ? 'btn-primary' : ''}" ${canEdit ? `data-act="w-arg" data-arg="${k}"` : 'disabled'}>${esc(label)}</button>`).join('')}</div>`;
+    }
+  });
+  if (v.w.audits.length) h += `<div class="card small" style="margin-top:8px"><b>Bisherige Audits:</b><br>${v.w.audits.map((x) => year(x.r) + ': ' + rn(x.lab) + ' – Fähigkeit ' + x.cap + ', Sicherheit ' + x.safe).join('<br>')}</div>`;
+  return h + '</div>';
+}
+function wTabNews(v, me) {
+  return `<div class="sec"><h3>Nur für euch</h3><div class="card"><ul class="priv">${me.priv.length ? me.priv.map((p) => `<li>${esc(p.text)}</li>`).join('') : '<li class="muted">Noch nichts.</li>'}</ul></div></div>
+    <div class="sec"><h3>Weltnachrichten</h3><div class="card"><ul class="priv">${v.news.map((n) => `<li><span class="faint">${year(n.r)}</span> ${esc(n.text)}</li>`).join('') || '<li class="muted">–</li>'}</ul></div></div>`;
+}
+function wClientAction(el, ui, send, rerender, v) {
+  const act = el.dataset.act, me = v && v.me;
+  if (act === 'w-tab') { ui.tab = el.dataset.tab; rerender(); window.scrollTo(0, 0); return true; }
+  if (act === 'w-tree') { ui.tree = el.dataset.tree; rerender(); return true; }
+  if (!me) return false;
+  if (me.role === 'aufsicht') {
+    const a = Object.assign({}, me.aplan);
+    if (act === 'w-act') { if (a.id !== el.dataset.id) { a.id = el.dataset.id; a.arg = null; } a.ready = false; send({ t: 'waction', a }); return true; }
+    if (act === 'w-arg') { a.arg = el.dataset.arg; a.ready = false; send({ t: 'waction', a }); return true; }
+    if (act === 'w-ready') { if (!a.id) { toast('Bitte zuerst eine Maßnahme wählen.'); return true; } if (WACT[a.id].needs && !a.arg) { toast('Bitte noch ' + (WACT[a.id].needs === 'region' ? 'eine Region' : 'ein Labor') + ' wählen.'); return true; } a.ready = !a.ready; send({ t: 'waction', a }); return true; }
+    return false;
+  }
+  const p = { target: me.plan.target, buys: me.plan.buys.slice(), card: me.plan.card, ready: false };
+  if (act === 'w-target') { p.target = el.dataset.r; send({ t: 'wplan', plan: p }); return true; }
+  if (act === 'w-buy') {
+    const id = el.dataset.id;
+    if (p.buys.includes(id)) {
+      const drop = new Set([id]); let changed = true;
+      while (changed) { changed = false; p.buys.forEach((b) => { if (!drop.has(b) && UPG[b].req.some((q) => drop.has(q))) { drop.add(b); changed = true; } }); }
+      p.buys = p.buys.filter((b) => !drop.has(b));
+    } else p.buys.push(id);
+    send({ t: 'wplan', plan: p }); return true;
+  }
+  if (act === 'w-card') { p.card = p.card === el.dataset.id ? null : el.dataset.id; send({ t: 'wplan', plan: p }); return true; }
+  if (act === 'w-ready') { p.ready = !me.plan.ready; send({ t: 'wplan', plan: p }); return true; }
+  return false;
+}
+
 
 // ======================= Ansicht: Spielleitung =======================
 let renderQueued = false;
@@ -836,15 +1581,19 @@ function renderHost() {
   if (!S) return;
   const root = app();
   if (S.phase === 'lobby') root.innerHTML = hostLobby();
-  else root.innerHTML = hostGame();
-  if (hostUI.secret) root.insertAdjacentHTML('beforeend', secretOverlay());
+  else root.innerHTML = S.game === 'welt' ? wHostGame() : hostGame();
+  if (hostUI.secret) root.insertAdjacentHTML('beforeend', S.game === 'welt' ? wSecretOverlay() : secretOverlay());
   if (hostUI.terminal) root.insertAdjacentHTML('beforeend', terminalOverlay());
   afterHostRender();
   tickTimers();
 }
+function planDone(r) {
+  if (S.game === 'welt') return S.phase === 'plan' && (r === 'aufsicht' ? !!S.w.aplan.ready : !!(S.w.L[r] && S.w.L[r].plan.ready));
+  return S.phase === 'decision' && r !== 'aufsicht' && !!(S.dec[S.round] && S.dec[S.round][r]);
+}
 function teamDots() {
   return '<div class="teamdots">' + activeRoles().map((r) => {
-    const decided = S.phase === 'decision' && r !== 'aufsicht' && S.dec[S.round] && S.dec[S.round][r];
+    const decided = planDone(r);
     return `<span class="teamdot ${isOnline(r) ? 'on' : ''} ${decided ? 'done' : ''}" title="${esc(rn(r))}"><i></i>${esc(rs(r))}${S.teams[r] ? '' : ' <span class="faint">(frei)</span>'}</span>`;
   }).join('') + '</div>';
 }
@@ -858,9 +1607,9 @@ function hostLobby() {
       <span class="st">${single ? 'spielt am Team-Terminal' : on ? (isOnline(r) ? '● verbunden' : '○ getrennt') : 'wartet auf Beitritt …'}</span>
       ${on && !single ? `<div style="margin-top:8px"><button class="btn-small btn-ghost" data-act="free" data-role="${r}">Rolle freigeben</button></div>` : ''}</div>`;
   }).join('');
-  const manual = S.cfg.events === 'manuell' ? eventPicker(1) : '';
+  const manual = S.game !== 'welt' && S.cfg.events === 'manuell' ? eventPicker(1) : '';
   return `<div class="wrap stack">
-    <div class="row"><div class="logo grow"><b style="font-size:clamp(34px,5vw,60px)">Das Bremsspiel</b><span>Wettlauf um die Superintelligenz</span></div>
+    <div class="row"><div class="logo grow"><b style="font-size:clamp(34px,5vw,60px)">Prometheus 2032</b><span>${S.game === 'welt' ? 'Die Welt – Ausbreitung der KI' : 'Der Turm – bremsen oder beschleunigen?'}</span></div>
       <button class="btn-ghost btn-small" data-act="menu">Spiel abbrechen</button></div>
     ${hostStatus ? `<div class="card" style="border-color:var(--warn)">${esc(hostStatus)}</div>` : ''}
     ${single ? `<div class="card"><h2>Ein-Geräte-Modus</h2><p class="muted">Die Teams kommen nacheinander an dieses Gerät („Team-Terminal“) und geben dort verdeckt ihre Entscheidungen ein. Bei Beamer-Betrieb vorher das Bild einfrieren oder stumm schalten.</p></div>` :
@@ -889,7 +1638,7 @@ function stepsHTML() {
 function hostGame() {
   const end = S.phase === 'end';
   return `<div class="host">
-    <div class="hbar"><span class="brand">DAS <em>BREMS</em>SPIEL</span>
+    <div class="hbar"><span class="brand">PROMETHEUS <em>2032</em></span><span class="pill">Der Turm</span>
       <span class="year">${end ? 'Spielende' : 'Jahr ' + year(S.round)} <span class="muted small">· Runde ${Math.min(S.round, ROUNDS)}/${ROUNDS}</span></span>
       ${end ? '' : stepsHTML()}<span class="grow"></span>
       <span class="hbtns">${S.cfg.mode === 'single' ? '' : `<span class="pill">Raum ${esc(S.code)}</span>`}
@@ -1050,7 +1799,7 @@ function secretOverlay() {
 }
 function protocolText() {
   const R = S.result; if (!R) return '';
-  const lines = ['Das Bremsspiel – Protokoll (Raum ' + S.code + ')', R.collapsed ? 'Ergebnis: Kontrollverlust im Jahr ' + year(R.rounds) : 'Ergebnis: Der Turm steht. Sieger: ' + R.winners.map(rn).join(', '), ''];
+  const lines = ['Prometheus 2032 – Der Turm – Protokoll (Raum ' + S.code + ')', R.collapsed ? 'Ergebnis: Kontrollverlust im Jahr ' + year(R.rounds) : 'Ergebnis: Der Turm steht. Sieger: ' + R.winners.map(rn).join(', '), ''];
   R.proto.forEach((row) => { lines.push(rn(row.lab) + ': ' + row.cells.map((c, i) => year(i + 1) + ' ' + (c ? c.c + (c.c === 'Z' ? (c.ok ? '✓' : '✗') : '') + (c.breach ? (c.caught ? ' (Bruch, erwischt)' : ' (Bruch, unentdeckt)') : '') : '–')).join(', ') + ' | Punkte: ' + R.final[row.lab].base + ' + Bonus ' + R.final[row.lab].bonus); });
   lines.push('', 'Verträge:'); S.contracts.filter((c) => c.status !== 'verfallen').forEach((c) => lines.push('Nr. ' + c.id + ' (' + c.status + '): ' + contractText(c)));
   lines.push('', 'Gezogene Blöcke: ' + R.pulled);
@@ -1067,7 +1816,7 @@ function terminalOverlay() {
       <div class="sec"><button class="btn-primary" data-act="term-done" style="width:100%;padding:1em">Fertig – Gerät weitergeben</button></div></div></div>`;
   }
   return `<div class="overlay"><div class="wrap cover"><div class="stack"><div class="kicker">Team-Terminal</div><div class="huge">Wer ist am Gerät?</div>
-    <div class="row" style="justify-content:center">${activeRoles().map((r) => { const done = S.phase === 'decision' && r !== 'aufsicht' && S.dec[S.round] && S.dec[S.round][r]; return `<button data-act="term-role" data-role="${r}" style="border:3px solid ${ROLES[r].c}">${done ? '✓ ' : ''}${esc(ROLES[r].name)}</button>`; }).join('')}</div>
+    <div class="row" style="justify-content:center">${activeRoles().map((r) => { const done = planDone(r); return `<button data-act="term-role" data-role="${r}" style="border:3px solid ${ROLES[r].c}">${done ? '✓ ' : ''}${esc(ROLES[r].name)}</button>`; }).join('')}</div>
     <button class="btn-ghost" data-act="term-close">Terminal schließen – zurück zur Spielleitung</button></div></div></div>`;
 }
 
@@ -1094,6 +1843,9 @@ function hostClick(e) {
     case 'real-ok': realTower(true); break;
     case 'real-fall': if (confirm('Ist der Turm wirklich eingestürzt?')) realTower(false); break;
     case 'next': nextRound(); break;
+    case 'w-plan': wEnterPlan(); break;
+    case 'w-resolve': { const labs = activeLabs(); const miss = labs.filter((l) => !S.w.L[l].plan.ready); if (miss.length && !confirm('Noch nicht fertig: ' + miss.map(rn).join(', ') + '. Ihr bisheriger Plan wird ausgeführt. Jahr auswerten?')) break; wResolve(); break; }
+    case 'w-next': wNext(); break;
     case 'plus30': if (S.timerEnd) { S.timerEnd += 30000; S.timerTotal += 30; hostUI.beeped = false; commit(); } break;
     case 'sound': S.cfg.sound = !S.cfg.sound; commit(); break;
     case 'secret': if (confirm('Das geheime Protokoll zeigt alle Entscheidungen. Ist der Beamer stumm geschaltet oder eingefroren?')) { hostUI.secret = true; renderHost(); } break;
@@ -1104,7 +1856,7 @@ function hostClick(e) {
     case 'term-close': hostUI.terminal = null; renderHost(); break;
     case 'menu': hostMenu(); break;
     case 'new': if (confirm('Neues Spiel beginnen? Das aktuelle Protokoll geht verloren (vorher kopieren).')) { store.del(HOST_KEY); location.href = location.pathname; } break;
-    case 'copy': { const txt = protocolText(); try { navigator.clipboard.writeText(txt).then(() => toast('Protokoll kopiert.', true), () => prompt('Protokoll zum Kopieren:', txt)); } catch (err) { prompt('Protokoll zum Kopieren:', txt); } break; }
+    case 'copy': { const txt = S.game === 'welt' ? wProtocolText() : protocolText(); try { navigator.clipboard.writeText(txt).then(() => toast('Protokoll kopiert.', true), () => prompt('Protokoll zum Kopieren:', txt)); } catch (err) { prompt('Protokoll zum Kopieren:', txt); } break; }
     default: break;
   }
 }
@@ -1114,7 +1866,7 @@ function hostChange(e) {
 }
 function hostMenu() {
   const choice = prompt('Menü – Zahl eingeben:\n1 = Spiel jetzt beenden und auswerten\n2 = Spiel abbrechen (alles löschen)\n3 = Zurück');
-  if (choice === '1' && S.phase !== 'lobby') finish();
+  if (choice === '1' && S.phase !== 'lobby') { if (S.game === 'welt') wFinish(); else finish(); }
   if (choice === '2' && confirm('Wirklich alles löschen?')) { store.del(HOST_KEY); location.href = location.pathname; }
 }
 
@@ -1136,6 +1888,7 @@ function tickTimers() {
 let C = null; // Zustand des Team-Geräts
 function newClientUI() { return { draft: { partners: [], from: null, to: null, control: true, approval: false, vote: false }, showRole: false, showForm: false }; }
 function teamHTML(v, ui) {
+  if (v.game === 'welt') return wTeamHTML(v, ui);
   const me = v.me, role = me ? me.role : null;
   if (!role) return roleSelectHTML(v);
   const R = ROLES[role], isLab = role !== 'aufsicht';
@@ -1152,7 +1905,7 @@ function teamHTML(v, ui) {
 }
 function roleSelectHTML(v) {
   const roles = [...v.labs, ...(v.aufsicht ? ['aufsicht'] : [])];
-  return `<div class="stack"><div class="logo"><b style="font-size:40px">Das Bremsspiel</b><span>Raum ${esc(v.code)}</span></div>
+  return `<div class="stack"><div class="logo"><b style="font-size:40px">Prometheus 2032</b><span>${v.game === 'welt' ? 'Die Welt' : 'Der Turm'} · Raum ${esc(v.code)}</span></div>
     <div class="card stack"><h2>Wählt eure Rolle</h2><p class="muted">Ein Gerät pro Team. Namen werden nicht benötigt.</p>
     <div class="roles">${roles.map((r) => { const t = v.teams[r] || {}; const R = ROLES[r]; return `<button class="roletile" style="--c:${R.c};text-align:left" data-act="join" data-role="${r}" ${t.taken ? 'disabled' : ''}><span class="kicker">${esc(R.kicker)}</span><b style="color:${R.c}">${esc(R.name)}</b><span class="st">${t.taken ? 'schon vergeben' : 'frei – antippen'}</span></button>`; }).join('')}</div></div></div>`;
 }
@@ -1195,7 +1948,7 @@ function teamPhase(v, ui) {
 }
 function endTeamHTML(v) {
   const R = v.end, me = v.me; if (!R) return '';
-  if (R.collapsed) return '<div class="collapse-banner stack"><div class="huge" style="font-size:clamp(26px,8.5vw,40px)">KONTROLLVERLUST</div><p>Der Turm ist eingestürzt. Alle Labore verlieren alles.</p></div>';
+  if (R.collapsed) return '<div class="collapse-banner stack"><div class="huge" style="font-size:clamp(22px,7vw,40px)">KONTROLLVERLUST</div><p>Der Turm ist eingestürzt. Alle Labore verlieren alles.</p></div>';
   const rows = Object.keys(R.final).sort((a, b) => R.final[b].total - R.final[a].total).map((l) => `<li><b style="color:${ROLES[l].c}">${esc(ROLES[l].name)}</b>: ${R.final[l].total} Punkte${R.winners.includes(l) ? ' – gewonnen!' : ''}</li>`).join('');
   const mine = me.role !== 'aufsicht' ? R.final[me.role] : null;
   return `<div class="card stack"><div class="kicker">Spielende</div><h2>Der Turm steht.</h2>${mine ? `<p>Ihr habt <b>${mine.total}</b> Punkte (${mine.base} + Bonus ${mine.bonus}). Geheimziel ${mine.na ? 'entfällt' : mine.met ? 'erreicht' : 'verfehlt'}.</p>` : `<p>Weltaufsicht: ${R.aufsichtWin ? 'gewonnen!' : 'nicht gewonnen.'}</p>`}<ol>${rows}</ol></div>`;
@@ -1233,6 +1986,7 @@ function contractsHTML(v, ui) {
 // gemeinsame Klicklogik für Team-Gerät und Team-Terminal
 function clientAction(e, el, ui, send, rerender, v) {
   const act = el.dataset.act;
+  if (act.startsWith('w-')) { wClientAction(el, ui, send, rerender, v); return; }
   switch (act) {
     case 'decide': send({ t: 'decide', c: el.dataset.c }); break;
     case 'sign': send({ t: 'sign', id: Number(el.dataset.id), ok: el.dataset.ok === '1' }); break;
@@ -1263,7 +2017,7 @@ function draftChange(e, ui) {
 function startClient(code, local) {
   code = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
   teamStore = local ? makeStore('session') : store;
-  const saved = teamStore.get('bremsspiel-team-' + code) || {};
+  const saved = teamStore.get('p2032-team-' + code) || {};
   C = { code, local, view: null, status: 'Verbinde mit Raum ' + code + ' …', role: saved.role || null, token: saved.token || null, ui: newClientUI(), lastMsg: Date.now(), timerEnd: null };
   C.net = new ClientNet(code, local, {
     open: () => { C.status = ''; C.lastMsg = Date.now(); if (C.role && C.token) C.net.send({ t: 'join', role: C.role, token: C.token }); else C.net.send({ t: 'hello' }); renderClient(); },
@@ -1282,8 +2036,8 @@ function onClientMsg(m) {
   if (!m || typeof m !== 'object') return;
   C.lastMsg = Date.now();
   if (m.t === 'pong') { if (C.status) { C.status = ''; renderClient(); } return; }
-  if (m.t === 'error') { toast(m.text); if (/vergeben|gibt es/.test(m.text)) { C.role = null; C.token = null; teamStore.del('bremsspiel-team-' + C.code); } return; }
-  if (m.t === 'joined') { C.role = m.role; C.token = m.token; teamStore.set('bremsspiel-team-' + C.code, { role: m.role, token: m.token }); return; }
+  if (m.t === 'error') { toast(m.text); if (/vergeben|gibt es/.test(m.text)) { C.role = null; C.token = null; teamStore.del('p2032-team-' + C.code); } return; }
+  if (m.t === 'joined') { C.role = m.role; C.token = m.token; teamStore.set('p2032-team-' + C.code, { role: m.role, token: m.token }); return; }
   if (m.t === 'view') {
     const prev = C.view;
     C.view = m; C.status = '';
@@ -1318,13 +2072,16 @@ function landing() {
   const saved = store.get(HOST_KEY);
   const resume = saved && saved.v === 1 && saved.phase !== 'end' && saved.phase !== 'lobby';
   app().innerHTML = `<div class="landing"><div class="wrap" style="max-width:900px">
-    <div class="logo"><b>Das Bremsspiel</b><span>Wettlauf um die Superintelligenz</span></div>
-    <p class="muted" style="font-size:1.1em;max-width:40em;margin-top:18px">Labore entscheiden geheim: bremsen oder beschleunigen? Jede Beschleunigung schwächt den Turm. Fällt er, verlieren alle.</p>
+    <div class="logo"><b>Prometheus 2032</b><span>Ein Klassenspiel zum Wettlauf um die Superintelligenz</span></div>
+    <div class="modes">
+      <div class="modecard"><div class="kicker">Modus 1</div><b>Der Turm</b><p>Labore entscheiden geheim: bremsen oder beschleunigen? Verträge, Kontrollen – und ein Turm, der mit jeder Beschleunigung wackliger wird.</p></div>
+      <div class="modecard"><div class="kicker">Modus 2</div><b>Die Welt</b><p>Labore verbreiten ihre KI über den Globus, kaufen Entwicklungen und spielen Karten. Die Weltaufsicht arbeitet am Weltabkommen – bevor das Risiko kippt.</p></div>
+    </div>
     <div class="choices">
       <button class="bigchoice btn-primary" data-act="host">Ich leite das Spiel<small>Auf dem Beamer-Rechner öffnen</small></button>
       <button class="bigchoice" data-act="joinform" style="background:linear-gradient(180deg,#2c3c66,#1d2946)">Wir sind ein Team<small>Mit dem Raumcode beitreten</small></button>
     </div>
-    ${resume ? `<div class="card row" style="margin-top:18px"><div class="grow">Laufendes Spiel gefunden: Raum <b>${esc(saved.code)}</b>, Jahr ${year(saved.round)}.</div><button class="btn-primary" data-act="resume">Fortsetzen</button><button class="btn-ghost btn-small" data-act="discard">Verwerfen</button></div>` : ''}
+    ${resume ? `<div class="card row" style="margin-top:18px"><div class="grow">Laufendes Spiel gefunden: ${saved.game === 'welt' ? 'Die Welt' : 'Der Turm'}, Raum <b>${esc(saved.code)}</b>, Jahr ${year(saved.round)}.</div><button class="btn-primary" data-act="resume">Fortsetzen</button><button class="btn-ghost btn-small" data-act="discard">Verwerfen</button></div>` : ''}
     <details class="info"><summary>Datenschutz und Technik</summary>
       <p>Es werden keine Namen oder anderen personenbezogenen Angaben erfasst; Teams wählen nur eine Rolle. Die Spieldaten werden direkt zwischen den Geräten übertragen (WebRTC, verschlüsselt) und auf keinem Server gespeichert. Das Gerät der Spielleitung hält den Spielstand im Browserspeicher, damit ein versehentliches Neuladen das Spiel nicht beendet.</p>
       <p>Für den Verbindungsaufbau nutzt die Seite den öffentlichen Vermittlungsdienst von PeerJS (0.peerjs.com) und – falls eine direkte Verbindung nicht möglich ist – dessen Relay-Server. Dabei werden technische Verbindungsdaten wie IP-Adressen verarbeitet. Gegebenenfalls mit der oder dem Datenschutzbeauftragten der Schule abstimmen. Ohne Netz funktioniert der Ein-Geräte-Modus.</p>
@@ -1332,7 +2089,7 @@ function landing() {
   </div></div>`;
 }
 function joinForm(prefill) {
-  app().innerHTML = `<div class="landing"><div class="wrap" style="max-width:560px"><div class="logo"><b style="font-size:48px">Beitreten</b><span>Das Bremsspiel</span></div>
+  app().innerHTML = `<div class="landing"><div class="wrap" style="max-width:560px"><div class="logo"><b style="font-size:48px">Beitreten</b><span>Prometheus 2032</span></div>
     <div class="card joincard" style="margin-top:24px"><label for="code" class="kicker">Raumcode vom Beamer</label>
     <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" value="${esc(prefill || '')}" style="font-size:2em;letter-spacing:.2em;text-transform:uppercase;text-align:center">
     <label class="chk small"><input type="checkbox" id="local" ${params.get('lokal') ? 'checked' : ''}> Testmodus (nur Tabs in diesem Browser)</label>
@@ -1340,35 +2097,49 @@ function joinForm(prefill) {
   const inp = $('#code'); if (inp) { inp.focus(); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-act="go"]').click(); }); }
 }
 function hostSetup() {
-  app().innerHTML = `<div class="wrap stack"><div class="logo"><b style="font-size:clamp(34px,5vw,56px)">Spiel einrichten</b><span>Das Bremsspiel</span></div>
+  app().innerHTML = `<div class="wrap stack setup" data-game="turm"><div class="logo"><b style="font-size:clamp(34px,5vw,56px)">Spiel einrichten</b><span>Prometheus 2032</span></div>
+  <div class="gamepick">
+    <label class="gamecard"><input type="radio" name="game" value="turm" checked><span class="kicker">Modus 1 · ca. 30 Minuten</span><b>Der Turm</b><span>Geheim bremsen oder beschleunigen, Verträge schließen, Kontrollen – jede Beschleunigung schwächt den Turm.</span></label>
+    <label class="gamecard"><input type="radio" name="game" value="welt"><span class="kicker">Modus 2 · ca. 35 Minuten</span><b>Die Welt</b><span>KI über sechs Weltregionen verbreiten, Entwicklungen kaufen, Aktionskarten spielen. Die Weltaufsicht arbeitet am Weltabkommen.</span></label>
+  </div>
   <div class="card opts">
-    <div class="opt"><h3>Spielweise</h3><div class="seg" data-name="mode">
+    <div class="opt"><h3>Spielweise</h3><div class="seg">
       <label><input type="radio" name="mode" value="peer" checked>Mehrere Geräte (online)</label>
       <label><input type="radio" name="mode" value="single">Ein Gerät (offline)</label>
       <label><input type="radio" name="mode" value="local">Testmodus (Tabs)</label></div>
       <p class="small muted">Online: Teams treten mit eigenen Geräten per Code bei. Ein Gerät: Teams wechseln sich an einem Tablet oder Laptop ab. Testmodus: zum Ausprobieren in mehreren Tabs.</p></div>
     <div class="opt"><h3>Labore</h3><div class="checks">${LABS.map((l) => `<label><input type="checkbox" name="labs" value="${l}" ${l !== 'rakete' ? 'checked' : ''}> <b style="color:${ROLES[l].c}">${esc(ROLES[l].name)}</b> <span class="faint small">${esc(ROLES[l].kicker)}</span></label>`).join('')}</div>
-      <label class="checks"><label><input type="checkbox" name="aufsicht" checked> <b>Weltaufsicht</b> als eigenes Team</label></label><p class="small muted">Ohne Weltaufsicht übernimmt die Spielleitung Kontrollen und Turm.</p></div>
-    <div class="opt"><h3>Turm</h3><div class="seg"><label><input type="radio" name="tower" value="digital" checked>Digitaler Turm</label><label><input type="radio" name="tower" value="real">Echter Jenga-Turm</label></div>
+      <label class="checks"><label><input type="checkbox" name="aufsicht" checked> <b>Weltaufsicht</b> als eigenes Team</label></label>
+      <p class="small muted" data-only="turm">Ohne Weltaufsicht übernimmt die Spielleitung Kontrollen und Turm.</p><p class="small muted" data-only="welt">Ohne Weltaufsicht-Team wählt das Spiel die Maßnahmen der Weltaufsicht selbst.</p></div>
+    <div class="opt" data-only="turm"><h3>Turm</h3><div class="seg"><label><input type="radio" name="tower" value="digital" checked>Digitaler Turm</label><label><input type="radio" name="tower" value="real">Echter Jenga-Turm</label></div>
       <h3 style="margin-top:12px">Stabilität (digital)</h3><div class="seg"><label><input type="radio" name="risk" value="stabil">stabil</label><label><input type="radio" name="risk" value="normal" checked>normal</label><label><input type="radio" name="risk" value="wackelig">wackelig</label></div>
       <p class="small muted">Das Einsturzrisiko steigt mit jedem gezogenen Block. Die genaue Wahrscheinlichkeit sieht niemand – erst bei der Auswertung.</p></div>
-    <div class="opt"><h3>Ereignisse</h3><div class="seg"><label><input type="radio" name="events" value="empfohlen" checked>Empfohlene Folge</label><label><input type="radio" name="events" value="zufall">Zufällig</label><label><input type="radio" name="events" value="manuell">Ich wähle jede Runde</label></div>
-      <p class="small muted">Empfohlen: Krebsforschung → Wer bremst, verliert → KI entwickelt KI → Ausbruch → Black Box → Investoren.</p></div>
-    <div class="opt"><h3>Zeiten</h3><div class="row"><span>Verhandlung</span><select name="negSec"><option>60</option><option selected>90</option><option>120</option><option>180</option></select><span>s</span></div>
-      <div class="row" style="margin-top:8px"><span>Entscheidung</span><select name="decSec"><option>30</option><option selected>45</option><option>60</option><option>90</option></select><span>s</span></div>
+    <div class="opt"><h3>Ereignisse</h3><div class="seg"><label><input type="radio" name="events" value="empfohlen" checked>Empfohlene Folge</label><label><input type="radio" name="events" value="zufall">Zufällig</label><label data-only="turm"><input type="radio" name="events" value="manuell">Ich wähle jede Runde</label></div>
+      <p class="small muted" data-only="turm">Empfohlen: Krebsforschung → Wer bremst, verliert → KI entwickelt KI → Ausbruch → Black Box → Investoren.</p>
+      <p class="small muted" data-only="welt">Empfohlen: Krebsforschung → Wer bremst, verliert → KI entwickelt KI → Ausbruch → Massenentlassungen → Black Box.</p></div>
+    <div class="opt"><h3>Zeiten</h3>
+      <div data-only="turm"><div class="row"><span>Verhandlung</span><select name="negSec"><option>60</option><option selected>90</option><option>120</option><option>180</option></select><span>s</span></div>
+      <div class="row" style="margin-top:8px"><span>Entscheidung</span><select name="decSec"><option>30</option><option selected>45</option><option>60</option><option>90</option></select><span>s</span></div></div>
+      <div data-only="welt"><div class="row"><span>Planung pro Jahr</span><select name="planSec"><option>90</option><option>120</option><option selected>150</option><option>180</option><option>240</option></select><span>s</span></div></div>
       <label class="checks"><label><input type="checkbox" name="sound" checked> Töne</label></label></div>
   </div>
   <div class="row"><button class="btn-primary" data-act="create" style="font-size:1.2em;padding:.9em 1.6em">Raum öffnen</button><button class="btn-ghost" data-act="back">Zurück</button></div></div>`;
+  const box = document.querySelector('.setup');
+  document.querySelectorAll('input[name="game"]').forEach((el) => el.addEventListener('change', () => {
+    box.dataset.game = el.value;
+    if (el.value === 'welt') { const m = document.querySelector('input[name="events"][value="manuell"]'); if (m && m.checked) document.querySelector('input[name="events"][value="empfohlen"]').checked = true; }
+  }));
 }
 function readSetup() {
   const v = (n) => { const el = document.querySelector(`input[name="${n}"]:checked`); return el ? el.value : null; };
   const labs = [...document.querySelectorAll('input[name="labs"]:checked')].map((x) => x.value);
-  return { mode: v('mode'), labs, aufsicht: document.querySelector('input[name="aufsicht"]').checked, tower: v('tower'), risk: v('risk'), events: v('events'),
-    negSec: Number(document.querySelector('select[name="negSec"]').value), decSec: Number(document.querySelector('select[name="decSec"]').value), sound: document.querySelector('input[name="sound"]').checked };
+  const game = v('game') || 'turm';
+  return { game, mode: v('mode'), labs, aufsicht: document.querySelector('input[name="aufsicht"]').checked, tower: v('tower'), risk: v('risk'), events: game === 'welt' && v('events') === 'manuell' ? 'empfohlen' : v('events'),
+    negSec: Number(document.querySelector('select[name="negSec"]').value), decSec: Number(document.querySelector('select[name="decSec"]').value), planSec: Number(document.querySelector('select[name="planSec"]').value), sound: document.querySelector('input[name="sound"]').checked };
 }
 function startHost(state) {
   S = state;
-  document.title = 'Das Bremsspiel – Spielleitung';
+  document.title = 'Prometheus 2032 – Spielleitung';
   const root = app();
   root.onclick = hostClick; root.onchange = (e) => { if (hostUI.terminal && hostUI.terminal.role && e.target.closest('[data-terminal]')) { draftChange(e, termUI[hostUI.terminal.role]); renderHost(); return; } hostChange(e); };
   if (S.cfg.mode === 'single') { renderHost(); }
