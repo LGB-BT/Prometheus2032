@@ -368,6 +368,7 @@ const DEBRIEF = [
   'Wann habt ihr anderen vertraut, wann nicht? Was hätte Vertrauen geschaffen?',
   'Wer trägt die Verantwortung für den Zustand des Turms – die Labore, die Turmwache, alle?',
   'Welche Fragen, die in der Wirklichkeit entscheidend sind, hat das Spiel offengelassen?',
+  'Durfte die Weltaufsicht Gerüchte streuen, abhören oder Vertragsbrüche verschweigen – heiligt der Zweck die Mittel?',
 ];
 
 // ======================= Hilfen =======================
@@ -412,7 +413,7 @@ function tone(f, d, type, vol) {
 }
 function joinUrl(code, local) {
   const base = location.origin + location.pathname;
-  const keep = ['peerhost', 'peerport', 'peerpath', 'peersecure'].filter((k) => params.get(k)).map((k) => k + '=' + encodeURIComponent(params.get(k)));
+  const keep = ['peerhost', 'peerport', 'peerpath', 'peersecure', 'relays', 'nopeer', 'norelay'].filter((k) => params.get(k)).map((k) => k + '=' + encodeURIComponent(params.get(k)));
   return base + '?raum=' + code + (local ? '&lokal=1' : '') + (keep.length ? '&' + keep.join('&') : '');
 }
 function peerOptions() {
@@ -431,8 +432,102 @@ function qrSvg(text) {
 }
 
 // ======================= Netzwerk =======================
+// Zwei Wege parallel: (1) WebRTC-Direktverbindung über PeerJS, (2) Relais über öffentliche MQTT-Broker
+// per verschlüsselter WebSocket-Verbindung (AES-GCM, Schlüssel aus dem Raumcode). Der schnellere Weg gewinnt.
+const RELAYS_DEFAULT = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const relayList = () => (params.get('relays') ? params.get('relays').split(',').map((x) => x.trim()).filter(Boolean) : RELAYS_DEFAULT);
+const peerOn = () => params.get('nopeer') !== '1' && typeof Peer !== 'undefined';
+const relayOn = () => params.get('norelay') !== '1' && !!(window.crypto && crypto.subtle) && typeof WebSocket !== 'undefined';
+const relayName = (u) => { try { return new URL(u).hostname; } catch (e) { return u; } };
+const TE = new TextEncoder(), TD = new TextDecoder();
+function mqStr(str) { const b = TE.encode(str); const o = new Uint8Array(2 + b.length); o[0] = b.length >> 8; o[1] = b.length & 255; o.set(b, 2); return o; }
+function mqCat(...parts) { const n = parts.reduce((a, x) => a + x.length, 0); const o = new Uint8Array(n); let i = 0; parts.forEach((x) => { o.set(x, i); i += x.length; }); return o; }
+function mqLen(n) { const out = []; do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; out.push(d); } while (n > 0); return new Uint8Array(out); }
+// Minimaler MQTT-3.1.1-Client über WebSocket (nur QoS 0)
+class Mqtt {
+  constructor(url, h) { this.url = url; this.h = h; this.buf = new Uint8Array(0); this.pid = 1; this.ok = false; this.dead = false; }
+  connect() {
+    let ws;
+    try { ws = new WebSocket(this.url, ['mqtt']); } catch (e) { setTimeout(() => this.fail(), 0); return; }
+    this.ws = ws; ws.binaryType = 'arraybuffer';
+    this.to = setTimeout(() => { if (!this.ok) { try { ws.close(); } catch (e) {} this.fail(); } }, 9000);
+    ws.onopen = () => { this.pkt(0x10, mqCat(mqStr('MQTT'), new Uint8Array([4, 0x02, 0, 40]), mqStr('p2032' + randCode(12)))); };
+    ws.onmessage = (e) => { if (e.data instanceof ArrayBuffer) this.data(new Uint8Array(e.data)); };
+    ws.onclose = () => this.fail();
+    ws.onerror = () => {};
+  }
+  fail() { if (this.dead) return; this.dead = true; this.ok = false; clearTimeout(this.to); clearInterval(this.pi); this.h.close(this); }
+  pkt(type, body) { const L = mqLen(body.length); const o = new Uint8Array(1 + L.length + body.length); o[0] = type; o.set(L, 1); o.set(body, 1 + L.length); try { this.ws.send(o); return true; } catch (e) { return false; } }
+  sub(topic) { const id = (this.pid++ % 65535) + 1; this.pkt(0x82, mqCat(new Uint8Array([id >> 8, id & 255]), mqStr(topic), new Uint8Array([0]))); }
+  pub(topic, payload) { return this.ok ? this.pkt(0x30, mqCat(mqStr(topic), payload)) : false; }
+  data(chunk) {
+    const b = new Uint8Array(this.buf.length + chunk.length); b.set(this.buf); b.set(chunk, this.buf.length); this.buf = b;
+    for (;;) {
+      if (this.buf.length < 2) return;
+      let mul = 1, len = 0, i = 1, byte;
+      do { if (i >= this.buf.length) return; byte = this.buf[i++]; len += (byte & 127) * mul; mul *= 128; } while ((byte & 128) && i < 5);
+      if (this.buf.length < i + len) return;
+      const type = this.buf[0] >> 4, flags = this.buf[0] & 15, body = this.buf.slice(i, i + len);
+      this.buf = this.buf.slice(i + len);
+      if (type === 2) {
+        if (body[1] === 0) { this.ok = true; clearTimeout(this.to); this.pi = setInterval(() => this.pkt(0xC0, new Uint8Array(0)), 20000); this.h.open(this); }
+        else { try { this.ws.close(); } catch (e) {} this.fail(); }
+      } else if (type === 3) {
+        const tl = (body[0] << 8) | body[1]; let off = 2 + tl; if ((flags >> 1) & 3) off += 2;
+        this.h.msg(this, TD.decode(body.slice(2, 2 + tl)), body.slice(off));
+      }
+    }
+  }
+  close() { try { this.pkt(0xE0, new Uint8Array(0)); this.ws.close(); } catch (e) {} this.fail(); }
+}
+async function roomCrypto(code) {
+  const base = await crypto.subtle.importKey('raw', TE.encode('p2032|' + code), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: TE.encode('prometheus-2032-salz'), iterations: 50000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', TE.encode('p2032-thema|' + code)));
+  return { key, topic: 'p2032/' + Array.from(h.slice(0, 12), (x) => x.toString(16).padStart(2, '0')).join('') };
+}
+async function seal(key, obj) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, TE.encode(JSON.stringify(obj)))); return mqCat(iv, ct); }
+async function unseal(key, bytes) { const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12)); return JSON.parse(TD.decode(pt)); }
+// Relais über mehrere Broker gleichzeitig
+class Relay {
+  constructor(code, role, cid, h) { this.code = code; this.role = role; this.cid = cid; this.h = h; this.urls = relayList(); this.m = []; this.up = []; this.q = Promise.resolve(); this.sq = Promise.resolve(); this.closed = false; this.keep = null; }
+  async start() { const rc = await roomCrypto(this.code); this.key = rc.key; this.topic = rc.topic; this.urls.forEach((u, i) => this.open(i)); }
+  open(i) {
+    if (this.closed || (this.keep != null && i !== this.keep)) return;
+    const m = new Mqtt(this.urls[i], {
+      open: () => {
+        this.up[i] = true; m.sub(this.role === 'host' ? this.topic + '/h' : this.topic + '/c/' + this.cid);
+        if (this.h.up) this.h.up(i, true);
+        if (this.role === 'client') setTimeout(() => this.post(i, { kind: 'hello' }), 300);
+      },
+      msg: (mm, topic, payload) => { this.q = this.q.then(() => unseal(this.key, payload)).then((env) => this.h.msg(i, env)).catch(() => {}); },
+      close: () => {
+        const was = !!this.up[i]; this.up[i] = false; if (this.m[i] === m) this.m[i] = null;
+        if (this.h.up) this.h.up(i, false, was);
+        if (!this.closed && (this.keep == null || this.keep === i)) setTimeout(() => this.open(i), was ? 2000 : 15000);
+      },
+    });
+    this.m[i] = m; m.connect();
+  }
+  post(i, env, to) {
+    const m = this.m[i]; if (!m || !m.ok) return false;
+    env.from = env.from || this.cid;
+    const topic = this.role === 'host' ? this.topic + '/c/' + to : this.topic + '/h';
+    this.sq = this.sq.then(() => seal(this.key, env)).then((b) => m.pub(topic, b)).catch(() => {});
+    return true;
+  }
+  only(i) { this.keep = i; this.m.forEach((m, k) => { if (k !== i && m) { this.post(k, { kind: 'bye' }); setTimeout(() => m.close(), 600); } }); }
+  count() { return this.up.filter(Boolean).length; }
+  stop() { this.closed = true; this.m.forEach((m, k) => { if (m) { if (this.role === 'client') this.post(k, { kind: 'bye' }); setTimeout(() => m.close(), 600); } }); }
+}
+
 class HostNet {
-  constructor(code, local, h) { this.code = code; this.local = local; this.h = h; this.conns = new Map(); this.ready = false; }
+  constructor(code, local, h) { this.code = code; this.local = local; this.h = h; this.conns = new Map(); this.rids = new Set(); this.route = new Map(); this.peerState = 'aus'; }
+  allIds() {
+    const now = Date.now();
+    for (const id of this.rids) if (now - (lastSeen.get(id) || 0) > 45000) { this.rids.delete(id); connRole.delete(id); }
+    return [...this.conns.keys(), ...this.rids];
+  }
   start() {
     if (this.local) {
       this.bc = new BroadcastChannel('p2032-local-' + this.code);
@@ -442,41 +537,64 @@ class HostNet {
         else if (m.kind === 'msg') { if (!this.conns.has(m.from)) { this.conns.set(m.from, true); this.h.open(m.from); } this.h.msg(m.from, m.data); }
         else if (m.kind === 'bye') { this.conns.delete(m.from); this.h.close(m.from); }
       };
-      this.ready = true; return Promise.resolve();
+      this.h.status('Testmodus: Verbindung zwischen Tabs dieses Browsers');
+      return;
     }
-    if (typeof Peer === 'undefined') return Promise.reject(new Error('PeerJS fehlt'));
-    return new Promise((resolve, reject) => {
-      let tries = 0;
-      const open = () => {
-        const peer = new Peer(ID_PREFIX + this.code, peerOptions());
-        this.peer = peer;
-        peer.on('open', () => { this.ready = true; this.h.status(''); resolve(); });
-        peer.on('connection', (conn) => {
-          conn.on('open', () => { const old = this.conns.get(conn.peer); if (old && old !== conn) { try { old.close(); } catch (e) {} } this.conns.set(conn.peer, conn); this.h.open(conn.peer); });
-          conn.on('data', (d) => this.h.msg(conn.peer, d));
-          conn.on('close', () => { if (this.conns.get(conn.peer) === conn) { this.conns.delete(conn.peer); this.h.close(conn.peer); } });
-          conn.on('error', () => {});
-        });
-        peer.on('disconnected', () => { this.h.status('Verbindung zum Vermittlungsserver unterbrochen – verbinde neu …'); setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} }, 2000); });
-        peer.on('error', (err) => {
-          if (err.type === 'unavailable-id' && tries < 15) { tries++; try { peer.destroy(); } catch (e) {} this.h.status('Raum wird wiederhergestellt … (Versuch ' + tries + ')'); setTimeout(open, 4000); return; }
-          if (err.type === 'peer-unavailable') return;
-          this.h.status('Netzwerkfehler: ' + err.type);
-          if (!this.ready) reject(err);
-        });
-      };
-      open();
-    });
+    if (peerOn()) this.startPeer();
+    if (relayOn()) {
+      this.relay = new Relay(this.code, 'host', 'host', {
+        up: () => this.report(),
+        msg: (i, env) => {
+          if (!env || !env.from) return;
+          const id = 'r:' + env.from; this.route.set(id, i); lastSeen.set(id, Date.now());
+          if (env.kind === 'hello') { this.rids.add(id); this.h.open(id); }
+          else if (env.kind === 'msg') { if (!this.rids.has(id)) { this.rids.add(id); this.h.open(id); } this.h.msg(id, env.data); }
+          else if (env.kind === 'bye') { this.rids.delete(id); this.h.close(id); }
+        },
+      });
+      this.relay.start().catch(() => { this.relayErr = true; this.report(); });
+    }
+    this.report();
+  }
+  startPeer() {
+    let tries = 0;
+    const open = () => {
+      const peer = new Peer(ID_PREFIX + this.code, peerOptions());
+      this.peer = peer; this.peerState = 'verbinde'; this.report();
+      peer.on('open', () => { this.peerState = 'ok'; this.report(); });
+      peer.on('connection', (conn) => {
+        conn.on('open', () => { const old = this.conns.get(conn.peer); if (old && old !== conn) { try { old.close(); } catch (e) {} } this.conns.set(conn.peer, conn); this.h.open(conn.peer); });
+        conn.on('data', (d) => this.h.msg(conn.peer, d));
+        conn.on('close', () => { if (this.conns.get(conn.peer) === conn) { this.conns.delete(conn.peer); this.h.close(conn.peer); } });
+        conn.on('error', () => {});
+      });
+      peer.on('disconnected', () => { this.peerState = 'verbinde'; this.report(); setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} }, 2000); });
+      peer.on('error', (err) => {
+        if (err.type === 'peer-unavailable') return;
+        if (err.type === 'unavailable-id' && tries < 15) { tries++; try { peer.destroy(); } catch (e) {} setTimeout(open, 4000); return; }
+        this.peerState = 'fehler'; this.report();
+        if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) { try { peer.destroy(); } catch (e) {} setTimeout(open, 10000); }
+      });
+    };
+    open();
+  }
+  ok() { return this.local || this.peerState === 'ok' || (this.relay && this.relay.count() > 0); }
+  report() {
+    if (this.local) return;
+    const parts = [];
+    if (peerOn()) parts.push('Direktverbindung ' + ({ ok: '✓', verbinde: '…', fehler: '✗' }[this.peerState] || '…'));
+    if (relayOn()) parts.push(this.relayErr ? 'Relais ✗' : 'Relais ' + (this.relay ? this.relay.count() : 0) + '/' + relayList().length + (this.relay && this.relay.count() ? ' ✓' : ''));
+    this.h.status(parts.join(' · ') || 'keine Verbindungsart aktiv');
   }
   send(id, data) {
     if (this.local) { this.bc.postMessage({ to: id, from: 'host', kind: 'msg', data }); return; }
+    if (id.startsWith('r:')) { const i = this.route.get(id); if (i != null && this.relay) this.relay.post(i, { kind: 'msg', data, from: 'host' }, id.slice(2)); return; }
     const c = this.conns.get(id); if (c && c.open) { try { c.send(data); } catch (e) {} }
   }
-  drop(id) { if (!this.local) { const c = this.conns.get(id); if (c) { try { c.close(); } catch (e) {} } } this.conns.delete(id); }
 }
 
 class ClientNet {
-  constructor(code, local, h) { this.code = code; this.local = local; this.h = h; this.id = 'c-' + randCode(10); }
+  constructor(code, local, h) { this.code = code; this.local = local; this.h = h; this.id = 'c' + randCode(12); this.active = null; }
   connect() {
     if (this.local) {
       if (!this.bc) {
@@ -487,34 +605,80 @@ class ClientNet {
       this.bc.postMessage({ to: 'host', from: this.id, kind: 'hello' });
       this.h.open(); return;
     }
-    if (typeof Peer === 'undefined') { this.h.status('Netzwerkbibliothek fehlt.'); return; }
-    if (!this.peer || this.peer.destroyed) {
-      this.peer = new Peer(peerOptions());
-      this.peer.on('open', () => this.dial());
-      this.peer.on('error', (err) => {
-        this.h.status(err.type === 'peer-unavailable' ? 'Raum nicht gefunden – Code prüfen oder kurz warten …' : 'Verbindungsproblem (' + err.type + ') – neuer Versuch …');
-        if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) { try { this.peer.destroy(); } catch (e) {} }
-        this.retry();
-      });
-      this.peer.on('disconnected', () => { try { if (!this.peer.destroyed) this.peer.reconnect(); } catch (e) {} });
-    } else if (this.peer.open) this.dial();
-    else { try { this.peer.reconnect(); } catch (e) { this.peer.destroy(); } this.retry(); }
+    if (!peerOn() && !relayOn()) { this.h.status('Keine Verbindungsart verfügbar.'); return; }
+    if (peerOn()) this.peerConnect();
+    if (relayOn()) this.relayConnect();
   }
-  dial() {
-    if (this.conn) { const old = this.conn; this.conn = null; try { old.close(); } catch (e) {} }
-    const c = this.peer.connect(ID_PREFIX + this.code, { reliable: true, serialization: 'json' });
-    this.conn = c;
-    c.on('open', () => { if (this.conn === c) this.h.open(); });
-    c.on('data', (d) => { if (this.conn === c) this.h.msg(d); });
-    c.on('close', () => { if (this.conn === c) { this.h.status('Verbindung unterbrochen – verbinde neu …'); this.retry(); } });
-    c.on('error', () => { if (this.conn === c) this.retry(); });
+  peerConnect() {
+    if (this.peer && !this.peer.destroyed) return;
+    const peer = new Peer(peerOptions()); this.peer = peer;
+    peer.on('open', () => {
+      if (this.peer !== peer) return;
+      const c = peer.connect(ID_PREFIX + this.code, { reliable: true, serialization: 'json' }); this.conn = c;
+      c.on('open', () => { try { c.send({ t: 'hello' }); } catch (e) {} });
+      c.on('data', (d) => this.got('p', d));
+      c.on('close', () => { if (this.active === 'p') this.lost(); });
+      c.on('error', () => {});
+    });
+    peer.on('error', () => {
+      if (this.peer !== peer) return;
+      try { peer.destroy(); } catch (e) {}
+      this.peer = null;
+      if (!this.active) setTimeout(() => { if (!this.active) this.peerConnect(); }, 6000);
+    });
+    peer.on('disconnected', () => { try { if (!peer.destroyed && this.active === 'p') peer.reconnect(); } catch (e) {} });
   }
-  retry() { if (this.rt) return; this.rt = setTimeout(() => { this.rt = null; this.connect(); }, 3000); }
+  relayConnect() {
+    if (this.relay) return;
+    this.relay = new Relay(this.code, 'client', this.id, {
+      up: (i, ok, was) => { if (!ok && was && this.active === 'r' + i) this.lost(); },
+      msg: (i, env) => { if (env && env.kind === 'msg') this.got('r' + i, env.data); },
+    });
+    this.relay.start().catch(() => { this.relay = null; });
+  }
+  got(via, data) {
+    if (!this.active) {
+      this.active = via;
+      if (via === 'p') { if (this.relay) { this.relay.stop(); this.relay = null; } }
+      else { if (this.relay) this.relay.only(Number(via.slice(1))); if (this.peer) { try { this.peer.destroy(); } catch (e) {} this.peer = null; this.conn = null; } }
+      this.h.open();
+    }
+    if (via === this.active) this.h.msg(data);
+  }
+  lost() { this.h.status('Verbindung unterbrochen – verbinde neu …'); this.reset(); }
+  reset() {
+    try { if (this.relay) this.relay.stop(); } catch (e) {}
+    try { if (this.peer) this.peer.destroy(); } catch (e) {}
+    this.relay = null; this.peer = null; this.conn = null; this.active = null;
+    clearTimeout(this.rt); this.rt = setTimeout(() => this.connect(), 1200);
+  }
+  via() { return this.local ? 'Testmodus' : this.active === 'p' ? 'Direktverbindung' : this.active ? 'Relais ' + relayName(relayList()[Number(this.active.slice(1))]) : ''; }
   send(data) {
     if (this.local) { this.bc.postMessage({ to: 'host', from: this.id, kind: 'msg', data }); return true; }
-    if (this.conn && this.conn.open) { try { this.conn.send(data); return true; } catch (e) {} }
+    if (this.active === 'p') { if (this.conn && this.conn.open) { try { this.conn.send(data); return true; } catch (e) {} } return false; }
+    if (this.active && this.relay) return this.relay.post(Number(this.active.slice(1)), { kind: 'msg', data });
     return false;
   }
+}
+
+// Verbindungstest für die Startseite
+async function connTest(out) {
+  const row = (label, st) => `<div class="row" style="margin:4px 0"><span class="grow">${esc(label)}</span><b style="color:${st === true ? 'var(--ok)' : st === false ? 'var(--accel)' : 'var(--muted)'}">${st === true ? 'erreichbar' : st === false ? 'nicht erreichbar' : 'prüfe …'}</b></div>`;
+  const res = { peer: null, relays: relayList().map(() => null) };
+  const draw = () => {
+    out.innerHTML = `<div class="card stack" style="margin-top:14px">${row('Direktverbindung (PeerJS-Vermittlung)', res.peer)}${relayList().map((u, i) => row('Relais ' + relayName(u), res.relays[i])).join('')}
+      ${res.peer !== null && res.relays.every((x) => x !== null) ? `<p class="small muted" style="margin:0">${res.peer || res.relays.some(Boolean) ? 'Mindestens ein Weg funktioniert in diesem Netz – das Spiel sollte laufen. Teams sollten im selben Netz denselben Test bestehen.' : 'Kein Weg erreichbar. Vermutlich blockiert das Netz WebSockets oder externe Dienste. Ausweg: Ein-Geräte-Modus oder ein anderes Netz (z. B. Hotspot).'}</p>` : ''}</div>`;
+  };
+  draw();
+  if (typeof Peer !== 'undefined') {
+    const p = new Promise((resolve) => { let done = false; try { const peer = new Peer(peerOptions()); peer.on('open', () => { if (!done) { done = true; resolve(true); } try { peer.destroy(); } catch (e) {} }); peer.on('error', () => { if (!done) { done = true; resolve(false); } }); setTimeout(() => { if (!done) { done = true; resolve(false); } try { peer.destroy(); } catch (e) {} }, 10000); } catch (e) { resolve(false); } });
+    p.then((ok) => { res.peer = ok; draw(); });
+  } else { res.peer = false; draw(); }
+  relayList().forEach((u, i) => {
+    let done = false;
+    const m = new Mqtt(u, { open: () => { if (!done) { done = true; res.relays[i] = true; draw(); } m.close(); }, msg: () => {}, close: () => { if (!done) { done = true; res.relays[i] = false; draw(); } } });
+    m.connect();
+  });
 }
 
 // ======================= Spielleitung: Zustand und Regeln =======================
@@ -523,6 +687,7 @@ let hnet = null;       // HostNet
 const connRole = new Map(); // Verbindung -> Rolle
 const lastSeen = new Map();
 let hostStatus = '';
+let netInfo = '';
 let hostUI = { secret: false, terminal: null, lastAnim: 0, collapseAnimated: false, beeped: false };
 
 function newGame(cfg) {
@@ -539,8 +704,8 @@ function newGame(cfg) {
   const st = {
     v: 1, game: cfg.game || 'turm', code: randCode(5), cfg, phase: 'lobby', round: 0, events,
     teams, dec: {}, pts: {}, log: [], accel: {}, contracts: [], nextId: 1,
-    insp: [], duty: {}, news: [], priv: {}, rights: {}, e6: false, e4: [], europaGoal: false,
-    tower: { levels, pulled: 0, toPull: 0, collapsed: false, hazardLast: 0, last: null, anim: 0 },
+    insp: [], duty: {}, news: [], priv: {}, rights: {}, e6: false, e4: [], europaGoal: false, mand: 0, wa: newWA(),
+    tower: { levels, pulled: 0, toPull: 0, collapsed: false, hazardLast: 0, last: null, anim: 0, shield: 0, roundTotal: 0 },
     reveal: null, ctrl: null, timerEnd: null, timerTotal: 0, result: null,
   };
   if (st.game === 'welt') worldInit(st);
@@ -565,7 +730,7 @@ function controlEligible(r) { const set = new Set(); S.contracts.forEach((c) => 
 function contractText(c) {
   const who = c.partners.map(rs).join(', ');
   const span = c.from === c.to ? 'im Jahr ' + year(c.from) : year(c.from) + '–' + year(c.to);
-  return who + ' bremsen ' + span + (c.control ? ' · mit Kontrolle' : '') + (c.approval ? ' · mit Zulassungsprüfung' : '');
+  return who + ' bremsen ' + span + (c.control ? ' · überwacht, Strafe −' + (c.penalty || 5) : '') + (c.approval ? ' · mit Zulassungsprüfung' : '');
 }
 
 function commit() {
@@ -576,7 +741,7 @@ function commit() {
 }
 function broadcast() {
   if (!hnet) return;
-  for (const cid of hnet.conns.keys()) sendView(cid);
+  for (const cid of hnet.allIds()) sendView(cid);
 }
 function sendView(cid) { if (hnet) hnet.send(cid, viewFor(connRole.get(cid) || null)); }
 
@@ -592,7 +757,7 @@ function viewFor(role) {
     contracts: S.contracts.filter((c) => c.status !== 'verfallen').map((c) => pubContract(c, role)),
     news: S.news.slice(-6).reverse(),
     decided: activeLabs().filter((l) => S.dec[r] && S.dec[r][l]).length,
-    tower: { pulled: S.tower.pulled, toPull: S.tower.toPull, collapsed: S.tower.collapsed },
+    tower: { pulled: S.tower.pulled, toPull: S.tower.toPull, collapsed: S.tower.collapsed, total: S.tower.roundTotal || 0, shield: S.tower.shield || 0 },
     reveal: S.phase === 'reveal' || S.phase === 'tower' ? S.reveal : null,
     end: S.phase === 'end' ? S.result : null,
     negOpen: S.phase === 'negotiation', cancelOpen: S.phase === 'event' || S.phase === 'negotiation',
@@ -605,17 +770,21 @@ function viewFor(role) {
       me.choice = S.dec[r] && S.dec[r][role] ? S.dec[r][role].c : null;
       me.duty = hasDuty(role, r); me.canZ = canZ(role, r);
       if (S.rights.spy && S.rights.spy.by === role && !S.rights.spy.used && ['event', 'negotiation', 'decision'].includes(S.phase)) me.spy = activeLabs().filter((l) => l !== role);
+      const W = waOf(); me.iv = { praemie: W.praemie.includes(role), zoll: W.zoll.includes(role), moratorium: W.moratorium };
     } else {
-      if (S.phase === 'control' && S.ctrl) me.inspect = { regular: S.ctrl.regular, any: S.ctrl.any, eligible: S.ctrl.eligible, done: S.ctrl.done };
+      const W = waOf();
       me.pull = S.phase === 'tower' && S.tower.toPull > 0 && S.cfg.tower === 'digital' && !S.tower.collapsed;
       me.canVote = !!S.rights.vote && S.phase === 'negotiation' && !S.rights.voteUsed;
+      me.a = { mand: S.mand || 0, ctrl: S.phase === 'control' && S.ctrl ? { eligible: S.ctrl.eligible, free: S.ctrl.free, done: S.ctrl.done } : null,
+        held: S.insp.filter((x) => x.by === 'aufsicht' && x.breach && !x.published).map((x) => ({ id: x.id, r: x.r, target: x.target, penalty: x.penalty })),
+        used: W.used, morUsed: W.morUsed, praemie: W.praemie, zoll: W.zoll, listened: W.listened, log: W.log };
     }
     v.me = me;
   }
   return v;
 }
 function pubContract(c, role) {
-  const o = { id: c.id, by: c.by, partners: c.partners, from: c.from, to: c.to, control: c.control, approval: c.approval, vote: c.vote, status: c.status, text: contractText(c) };
+  const o = { id: c.id, by: c.by, partners: c.partners, from: c.from, to: c.to, control: c.control, penalty: c.penalty || 5, approval: c.approval, vote: c.vote, status: c.status, text: contractText(c) };
   if (c.vote) { o.voted = Object.keys(c.votes || {}).length; o.myVote = role && c.votes ? (role in c.votes ? c.votes[role] : null) : null; }
   else o.sig = c.sig;
   return o;
@@ -662,11 +831,14 @@ function roleAction(role, m) {
     case 'sign': {
       const c = S.contracts.find((x) => x.id === m.id);
       if (!c || c.vote || c.status !== 'offen') return 'Dieser Vertrag kann nicht mehr unterschrieben werden.';
-      if (!c.partners.includes(role)) return 'Ihr seid nicht Vertragspartner.';
+      if (!(role in c.sig)) return role === 'aufsicht' ? 'Dieser Vertrag braucht eure Gegenzeichnung nicht.' : 'Ihr seid nicht Vertragspartner.';
       if (S.phase !== 'negotiation') return 'Unterschreiben geht nur in der Verhandlungsphase.';
       c.sig[role] = !!m.ok;
-      if (!m.ok) { c.status = 'abgelehnt'; news(rs(role) + ' lehnt Vertrag Nr. ' + c.id + ' ab.'); }
-      else if (c.partners.every((p) => c.sig[p] === true)) { c.status = 'aktiv'; news('Vertrag Nr. ' + c.id + ' tritt in Kraft: ' + contractText(c) + '.'); if (S.cfg.sound) { tone(660, 0.12); setTimeout(() => tone(880, 0.18), 120); } }
+      if (!m.ok) { c.status = 'abgelehnt'; news((role === 'aufsicht' ? 'Die Weltaufsicht lehnt die Aufsicht über' : rs(role) + ' lehnt') + ' Vertrag Nr. ' + c.id + ' ab.'); }
+      else {
+        if (role === 'aufsicht') news('Die Weltaufsicht zeichnet Vertrag Nr. ' + c.id + ' gegen.');
+        if (contractComplete(c)) { c.status = 'aktiv'; news('Vertrag Nr. ' + c.id + ' tritt in Kraft: ' + contractText(c) + '.'); if (S.cfg.sound) { tone(660, 0.12); setTimeout(() => tone(880, 0.18), 120); } }
+      }
       commit(); return null;
     }
     case 'vote': {
@@ -700,7 +872,17 @@ function roleAction(role, m) {
     }
     case 'pull': {
       if (role !== 'aufsicht') return 'Nur die Turmwache zieht Blöcke.';
-      return pullBlock();
+      return pullBlock(typeof m.n === 'number' ? m.n : null);
+    }
+    case 'publish': {
+      if (role !== 'aufsicht') return 'Nur die Weltaufsicht kann Vertragsbrüche veröffentlichen.';
+      if (S.phase === 'end') return 'Das Spiel ist vorbei.';
+      const err = publishBreach(Number(m.id)); if (err) return err;
+      commit(); return null;
+    }
+    case 'intervene': {
+      if (role !== 'aufsicht') return 'Nur die Weltaufsicht greift ein.';
+      return intervene(m);
     }
     default: return null;
   }
@@ -718,12 +900,15 @@ function propose(role, m) {
   const to = Math.max(from, Math.min(ROUNDS, Number(m.to) || ROUNDS));
   const open = S.contracts.filter((c) => c.by === role && (c.status === 'offen' || c.status === 'abstimmung')).length;
   if (open >= 3) return 'Ihr habt schon drei offene Vorschläge.';
-  const c = { id: S.nextId++, by: role, partners, from, to, control: !!m.control, approval: !!m.approval, vote, status: vote ? 'abstimmung' : 'offen', sig: {}, votes: {}, r: S.round };
-  if (!vote) { partners.forEach((p) => { c.sig[p] = null; }); if (role !== 'aufsicht') c.sig[role] = true; }
-  else S.rights.voteUsed = true;
+  const penalty = [3, 5, 8].includes(Number(m.penalty)) ? Number(m.penalty) : 5;
+  const c = { id: S.nextId++, by: role, partners, from, to, control: !!m.control, penalty, approval: !!m.approval, vote, status: vote ? 'abstimmung' : 'offen', sig: {}, votes: {}, r: S.round };
+  if (!vote) {
+    partners.forEach((p) => { c.sig[p] = null; }); if (role !== 'aufsicht') c.sig[role] = true;
+    if (c.control && aufsichtActive()) c.sig.aufsicht = role === 'aufsicht' ? true : null;
+  } else S.rights.voteUsed = true;
   S.contracts.push(c);
-  news((vote ? 'Abstimmung über Vertrag Nr. ' : 'Vorschlag Nr. ') + c.id + ' von ' + rs(role) + ': ' + contractText(c) + '.');
-  if (!vote && partners.every((p) => c.sig[p] === true)) c.status = 'aktiv';
+  news((vote ? 'Abstimmung über Vertrag Nr. ' : 'Vorschlag Nr. ') + c.id + ' von ' + rs(role) + ': ' + contractText(c) + '.' + (c.sig.aufsicht === null ? ' Die Weltaufsicht muss gegenzeichnen.' : ''));
+  if (!vote && contractComplete(c)) c.status = 'aktiv';
   commit(); return null;
 }
 function closeVote(c) {
@@ -734,20 +919,30 @@ function closeVote(c) {
 function inspect(target, by) {
   if (S.phase !== 'control' || !S.ctrl) return 'Gerade findet keine Kontrolle statt.';
   if (!activeLabs().includes(target)) return 'Ungültiges Labor.';
-  if (S.ctrl.done.includes(target)) return 'Dieses Labor wurde schon kontrolliert.';
   const ctl = S.ctrl;
-  if (ctl.regular > 0 && ctl.eligible.includes(target)) ctl.regular--;
-  else if (ctl.any > 0) ctl.any--;
-  else return 'Dieses Labor darf nicht kontrolliert werden.';
+  if (ctl.done.includes(target)) return 'Dieses Labor wurde in diesem Jahr schon kontrolliert.';
+  let how;
+  if (by === 'aufsicht') {
+    if (ctl.eligible.includes(target)) { if ((S.mand || 0) < 1) return 'Dafür fehlt euch ein Mandat.'; S.mand -= 1; how = 'Vertragskontrolle'; }
+    else if (ctl.free > 0) { ctl.free--; how = 'Kontrolle nach anonymem Hinweis'; }
+    else { if ((S.mand || 0) < 2) return 'Eine Sonderinspektion kostet 2 Mandate.'; S.mand -= 2; how = 'Sonderinspektion'; }
+  } else {
+    if (ctl.eligible.includes(target) && ctl.hostRegular > 0) ctl.hostRegular--;
+    else if (ctl.free > 0) ctl.free--;
+    else return 'Dieses Labor darf nicht kontrolliert werden.';
+    how = 'Kontrolle';
+  }
   ctl.done.push(target);
-  const r = S.round;
-  const d = (S.dec[r] && S.dec[r][target]) || { c: 'B' };
-  const breach = (S.duty[r] || []).includes(target) && d.c === 'V';
-  S.insp.push({ r, target, c: d.c, breach });
-  if (breach) { addPts(target, -5, 'Vertragsbruch bei Kontrolle aufgedeckt'); news('KONTROLLE: Vertragsbruch bei ' + rn(target) + ' aufgedeckt! −5 Punkte.'); priv(target, 'Ihr wurdet kontrolliert und beim Vertragsbruch erwischt: −5 Punkte.'); if (S.cfg.sound) { tone(220, 0.4, 'sawtooth', 0.12); } }
-  else { news('Kontrolle bei ' + rn(target) + ': kein Vertragsbruch festgestellt.'); priv(target, 'Ihr wurdet kontrolliert – kein Vertragsbruch.'); }
-  if (by === 'aufsicht') priv('aufsicht', 'Kontrolle bei ' + rn(target) + ': hat ' + chName(d.c) + (breach ? ' – VERTRAGSBRUCH' : '') + '.');
-  if (ctl.regular <= 0 && ctl.any <= 0) ctl.finished = true;
+  const r = S.round, d = (S.dec[r] && S.dec[r][target]) || { c: 'B' };
+  const duty = (S.duty[r] || []).includes(target);
+  const breach = duty && d.c === 'V';
+  const rec = { id: S.nextId++, r, target, c: d.c, breach, how, by, penalty: breach ? breachPenalty(target, r) : 0, published: false };
+  S.insp.push(rec);
+  news((by === 'aufsicht' ? 'Die Weltaufsicht' : 'Die Spielleitung') + ' kontrolliert ' + rn(target) + '.');
+  priv(target, 'Ihr wurdet in diesem Jahr kontrolliert (' + how + ').');
+  if (by === 'aufsicht') priv('aufsicht', how + ' bei ' + rn(target) + ': hat ' + chName(d.c) + (breach ? ' – VERTRAGSBRUCH (Strafe −' + rec.penalty + '). Ihr entscheidet, ob und wann ihr ihn veröffentlicht.' : duty ? ' – vertragstreu.' : ' – für dieses Jahr ohne Bremspflicht.'));
+  else if (breach) publishBreach(rec.id, true);
+  else news('Kontrolle bei ' + rn(target) + ': kein Vertragsbruch festgestellt.');
   commit(); return null;
 }
 
@@ -762,6 +957,7 @@ function enterEvent() {
   const r = S.round;
   S.contracts.forEach((c) => { if (c.status === 'aktiv' && c.to < r) c.status = 'abgelaufen'; });
   S.rights = {}; S.e4 = []; S.reveal = null; S.ctrl = null;
+  mandIncome();
   const ev = curEvent();
   if (ev === 'E6') S.e6 = true;
   if (ev === 'E3') S.rights.inspectAny = true;
@@ -792,9 +988,9 @@ function closeDecision() {
   activeLabs().forEach((l) => { if (!S.dec[r][l]) S.dec[r][l] = { c: 'B', auto: true }; });
   S.duty[r] = activeLabs().filter((l) => hasDuty(l, r));
   const eligible = controlEligible(r);
-  const regular = eligible.length ? 1 : 0, any = S.rights.inspectAny ? 1 : 0;
+  const free = S.rights.inspectAny ? 1 : 0;
   setTimer(0);
-  if (regular + any > 0) { S.ctrl = { regular, any, eligible, done: [] }; S.phase = 'control'; news('Die Weltaufsicht darf kontrollieren.'); commit(); }
+  if (aufsichtActive() || eligible.length || free) { S.ctrl = { eligible, free, done: [], hostRegular: eligible.length }; S.phase = 'control'; news('Kontrollphase: Die Weltaufsicht darf Labore überprüfen.'); commit(); }
   else enterReveal();
 }
 function enterReveal() {
@@ -816,16 +1012,24 @@ function enterReveal() {
       if (ev === 'E5') addPts(lab, 1, 'Vertrauensbonus (Proteste)');
     }
   });
+  const WA = waOf();
+  labs.forEach((lab) => {
+    const d = D[lab], braked = d.c === 'B' || (d.c === 'Z' && !d.ok);
+    if (WA.praemie.includes(lab) && braked) addPts(lab, 2, 'Bremsprämie der Weltaufsicht');
+    if (WA.zoll.includes(lab) && d.c === 'V') addPts(lab, -2, 'Strafzoll der Weltaufsicht');
+    if (WA.moratorium && d.c === 'V') addPts(lab, -1, 'Notfall-Moratorium');
+  });
   if (labs.includes('offen')) {
     const oc = D.offen.c;
     if (oc === 'V') { labs.filter((l) => l !== 'offen').forEach((l) => addPts(l, 1, 'Offene Modelle von Kollektiv Offen')); lines.push('Kollektiv Offen hat beschleunigt – alle anderen Labore nutzen die offenen Modelle (+1).'); }
     else if (oc === 'B') lines.push('Kollektiv Offen hat gebremst.');
   }
-  const blocks = nV * (ev === 'E2' ? 2 : 1) + (ev === 'E9' ? 1 : 0);
+  const blocks = nV * (ev === 'E2' ? 2 : 1) + (WA.moratorium ? nV : 0) + (ev === 'E9' ? 1 : 0);
   if (ev === 'E2' && nV) lines.push('Ausbruch aus der Testumgebung: Jede Beschleunigung kostet zwei Blöcke.');
+  if (WA.moratorium && nV) lines.push('Notfall-Moratorium: Jede Beschleunigung kostet einen zusätzlichen Block und 1 Punkt.');
   if (ev === 'E9') lines.push('Black Box: Ein zusätzlicher Block wird gezogen.');
   S.reveal = { r, nV, blocks, lines };
-  S.tower.toPull = blocks;
+  S.tower.toPull = blocks; S.tower.roundTotal = blocks;
   labs.forEach((lab) => {
     const items = S.log.filter((x) => x.r === r && x.lab === lab).map((x) => (x.d > 0 ? '+' : '') + x.d + ' ' + x.why);
     priv(lab, 'Jahr ' + year(r) + ': ' + (items.join(' · ') || 'keine Punkte') + '. Stand: ' + (S.pts[lab] || 0) + ' Punkte.');
@@ -836,15 +1040,17 @@ function enterReveal() {
   commit();
 }
 function enterTower() { S.phase = 'tower'; commit(); }
-function pullBlock() {
-  if (S.phase !== 'tower' || S.tower.toPull <= 0 || S.tower.collapsed) return 'Gerade ist kein Block zu ziehen.';
+function pullBlock(n) {
+  if (S.phase !== 'tower' || S.tower.toPull <= 0 || S.tower.collapsed) return null;
   if (S.cfg.tower !== 'digital') return 'Es wird mit einem echten Turm gespielt.';
-  const now = Date.now(); if (hostUI.lastPull && now - hostUI.lastPull < 700) return null; hostUI.lastPull = now;
   const T = S.tower, L = T.levels;
+  if (typeof n === 'number' && n !== T.pulled) { broadcast(); return null; } // doppelt gesendeter Klick: ignorieren
+
   const cand = [];
   for (let i = 0; i < L.length - 2; i++) { const n = L[i].reduce((a, b) => a + b, 0); for (let j = 0; j < 3; j++) if (L[i][j] && n > 1) cand.push([i, j]); }
   const k = T.pulled + 1, rk = RISK[S.cfg.risk] || RISK.normal;
-  const p = Math.max(0, (k - rk.safe) * rk.slope);
+  let p = Math.max(0, (k - rk.safe) * rk.slope);
+  if (T.shield > 0) { T.shield--; p = 0; }
   T.hazardLast = p; T.pulled = k; T.toPull--;
   if (cand.length) {
     const [i, j] = cand[randInt(cand.length)]; L[i][j] = 0;
@@ -903,12 +1109,288 @@ function finish() {
     const r = i + 1, d = S.dec[r] && S.dec[r][l]; if (!d) return null;
     const insp = S.insp.find((x) => x.r === r && x.target === l);
     const breach = (S.duty[r] || []).includes(l) && d.c === 'V';
-    return { c: d.c, ok: d.ok, die: d.die, auto: !!d.auto, duty: (S.duty[r] || []).includes(l), breach, caught: !!(insp && insp.breach), insp: !!insp };
+    return { c: d.c, ok: d.ok, die: d.die, auto: !!d.auto, duty: (S.duty[r] || []).includes(l), breach, caught: !!(insp && insp.breach && insp.published), held: !!(insp && insp.breach && !insp.published), insp: !!insp };
   }) }));
   S.result = { game: 'turm', collapsed, final, winners, aufsichtWin, proto, rounds: S.round, pulled: S.tower.pulled, hazard: S.tower.hazardLast, europa: !!S.europaGoal };
   S.phase = 'end'; setTimer(0);
   commit();
 }
+
+// ======================= Weltaufsicht im Modus „Der Turm“ =======================
+// Mandate als Budget, Gegenzeichnung von Verträgen mit Kontrollklausel, Kontrollen,
+// Eingriffe (auch manipulative) und das Zurückhalten oder Veröffentlichen von Vertragsbrüchen.
+const MAND_BASE = 3, MAND_MAX = 7;
+const PHASES_OPEN = ['event', 'negotiation', 'decision'];
+const IV = {
+  praemie: { name: 'Bremsprämie', cost: 1, target: true, phases: PHASES_OPEN, txt: 'Ihr versprecht einem Labor öffentlich +2 Punkte, wenn es in diesem Jahr bremst. Die Auszahlung erfährt nur das Labor.' },
+  zoll: { name: 'Strafzoll androhen', cost: 1, target: true, phases: PHASES_OPEN, txt: 'Ihr droht einem Labor öffentlich: −2 Punkte, falls es in diesem Jahr beschleunigt.' },
+  geruecht: { name: 'Gerücht streuen', cost: 1, target: true, tpl: true, phases: PHASES_OPEN, txt: 'Eine Meldung erscheint ohne Absender auf dem Beamer. Ob sie stimmt, ist eure Sache. Einmal pro Jahr.' },
+  lausch: { name: 'Lauschangriff', cost: 2, target: true, phases: ['decision'], txt: 'Ihr erfahrt geheim, was ein Labor in der Entscheidungsphase gerade gewählt hat. Es kann danach noch umentscheiden.' },
+  sichern: { name: 'Turm stützen', cost: 2, phases: ['event', 'negotiation', 'decision', 'control', 'reveal', 'tower'], txt: 'Sicherheitsforschung: Die nächsten zwei gezogenen Blöcke können den Turm nicht zum Einsturz bringen (beim echten Turm: ein Block darf zurückgesteckt werden). Einmal pro Jahr.' },
+  moratorium: { name: 'Notfall-Moratorium', cost: 3, phases: PHASES_OPEN, txt: 'Einmal pro Spiel: In diesem Jahr kostet jede Beschleunigung einen zusätzlichen Block und 1 Punkt.' },
+};
+const RUMORS = {
+  g1: 'hat im vergangenen Jahr heimlich beschleunigt',
+  g2: 'will aus seinem Vertrag aussteigen',
+  g3: 'hält sich an alle Abmachungen',
+  g4: 'steht kurz vor einem gewaltigen Durchbruch',
+};
+const AGUIDE = [
+  ['Verträge stiften', 'Schlagt Bremsverträge vor oder zeichnet Vorschläge der Labore gegen. Nur Verträge mit Kontrollklausel und eurer Gegenzeichnung dürft ihr kontrollieren – und nur sie bringen euch zusätzliche Mandate.'],
+  ['Mandate einsetzen', 'Zu Beginn jedes Jahres erhaltet ihr 3 Mandate, dazu 1 Mandat pro überwachtem Vertrag (höchstens 7). Damit bezahlt ihr Kontrollen und Eingriffe.'],
+  ['Kontrollieren', 'In der Kontrollphase prüft ihr Labore: Vertragspartner kosten 1 Mandat, alle anderen 2 Mandate (Sonderinspektion). Das Ergebnis seht nur ihr. Einen Vertragsbruch veröffentlicht ihr sofort – oder ihr haltet ihn zurück und nutzt ihn später.'],
+  ['Eingreifen', 'Bremsprämien, Strafzölle, Gerüchte, Lauschangriffe, ein Notfall-Moratorium: Ihr könnt das Geschehen lenken – auch mit fragwürdigen Mitteln.'],
+  ['Turm bewachen', 'Ihr zieht als Turmwache die Blöcke – einen nach dem anderen.'],
+];
+function newWA() { return { praemie: [], zoll: [], moratorium: false, morUsed: false, used: {}, listened: [], rumors: [], listens: [], log: [], lastInc: 0 }; }
+function waOf() { if (!S.wa) S.wa = newWA(); return S.wa; }
+function supervisedCount(r) { return S.contracts.filter((c) => contractActiveAt(c, r) && c.control).length; }
+function contractComplete(c) { return c.partners.every((p) => c.sig[p] === true) && (!('aufsicht' in c.sig) || c.sig.aufsicht === true); }
+function mandIncome() {
+  const W = waOf();
+  W.praemie = []; W.zoll = []; W.moratorium = false; W.used = {}; W.listened = [];
+  if (!aufsichtActive()) return;
+  const inc = MAND_BASE + supervisedCount(S.round);
+  S.mand = Math.min(MAND_MAX, (S.mand || 0) + inc); W.lastInc = inc;
+  priv('aufsicht', 'Jahr ' + year(S.round) + ': +' + inc + ' Mandate (3 Grundmandate' + (inc > 3 ? ' + ' + (inc - 3) + ' für überwachte Verträge' : '') + '). Verfügbar: ' + S.mand + '.');
+}
+function breachPenalty(lab, r) { let p = 0; S.contracts.forEach((c) => { if (contractActiveAt(c, r) && c.partners.includes(lab)) p = Math.max(p, c.penalty || 5); }); return p || 5; }
+function rumorTruth(tpl, lab) {
+  const r = S.round;
+  if (tpl === 'g1') { const d = S.dec[r - 1] && S.dec[r - 1][lab]; return d && d.c === 'V' ? 'wahr' : 'falsch'; }
+  if (tpl === 'g3') { for (let k = 1; k < r; k++) { const d = S.dec[k] && S.dec[k][lab]; if (d && d.c === 'V' && (S.duty[k] || []).includes(lab)) return 'falsch'; } return 'wahr'; }
+  return 'nicht überprüfbar';
+}
+function publishBreach(id, auto) {
+  const x = S.insp.find((i) => i.id === id);
+  if (!x || !x.breach || x.published) return 'Hier gibt es nichts zu veröffentlichen.';
+  x.published = true; x.pubRound = S.round;
+  addPts(x.target, -x.penalty, 'Vertragsbruch ' + year(x.r) + ' aufgedeckt');
+  news((auto ? 'KONTROLLE' : 'WELTAUFSICHT DECKT AUF') + ': ' + rn(x.target) + ' hat im Jahr ' + year(x.r) + ' seinen Vertrag gebrochen. −' + x.penalty + ' Punkte.');
+  priv(x.target, 'Euer Vertragsbruch aus dem Jahr ' + year(x.r) + ' wurde öffentlich gemacht: −' + x.penalty + ' Punkte.');
+  if (S.cfg.sound) tone(220, 0.4, 'sawtooth', 0.12);
+  return null;
+}
+function intervene(m) {
+  const iv = IV[m.id];
+  if (!iv) return 'Unbekannter Eingriff.';
+  if (!iv.phases.includes(S.phase)) return '„' + iv.name + '“ ist in dieser Phase nicht möglich.';
+  if ((S.mand || 0) < iv.cost) return 'Dafür reichen eure Mandate nicht (' + iv.cost + ' nötig).';
+  const W = waOf(), r = S.round, t = String(m.target || '');
+  if (iv.target && !activeLabs().includes(t)) return 'Bitte ein Labor wählen.';
+  switch (m.id) {
+    case 'praemie':
+      if (W.praemie.includes(t)) return 'Für dieses Labor gilt schon eine Bremsprämie.';
+      W.praemie.push(t); news('Die Weltaufsicht verspricht ' + rn(t) + ' eine Bremsprämie: +2 Punkte, wenn es in diesem Jahr bremst.'); break;
+    case 'zoll':
+      if (W.zoll.includes(t)) return 'Diesem Labor habt ihr schon einen Strafzoll angedroht.';
+      W.zoll.push(t); news('Die Weltaufsicht droht ' + rn(t) + ' mit einem Strafzoll: −2 Punkte, falls es in diesem Jahr beschleunigt.'); break;
+    case 'geruecht': {
+      if (W.used.geruecht) return 'Ihr habt in diesem Jahr schon ein Gerücht gestreut.';
+      if (!RUMORS[m.tpl]) return 'Bitte eine Meldung wählen.';
+      W.used.geruecht = true;
+      news('GERÜCHT: Insider berichten, ' + rn(t) + ' ' + RUMORS[m.tpl] + '.');
+      W.rumors.push({ r, target: t, tpl: m.tpl, truth: rumorTruth(m.tpl, t) }); break;
+    }
+    case 'lausch': {
+      if (W.listened.includes(t)) return 'Dieses Labor habt ihr in diesem Jahr schon abgehört.';
+      W.listened.push(t);
+      const d = S.dec[r] && S.dec[r][t];
+      priv('aufsicht', 'Lauschangriff bei ' + rn(t) + ': ' + (d ? 'will gerade ' + ({ B: 'bremsen', V: 'beschleunigen', Z: 'eine Zulassung beantragen' }[d.c]) : 'hat noch nicht entschieden') + '. Das Labor kann noch umentscheiden.');
+      W.listens.push({ r, target: t, c: d ? d.c : null }); break;
+    }
+    case 'sichern':
+      if (W.used.sichern) return 'Ihr habt den Turm in diesem Jahr schon gestützt.';
+      W.used.sichern = true;
+      if (S.cfg.tower === 'digital') { S.tower.shield = (S.tower.shield || 0) + 2; news('Die Weltaufsicht stützt den Turm: Die nächsten zwei gezogenen Blöcke sind ungefährlich.'); }
+      else news('Die Weltaufsicht stützt den Turm: Ein gezogener Block darf zurückgesteckt werden.');
+      break;
+    case 'moratorium':
+      if (W.morUsed) return 'Das Notfall-Moratorium gibt es nur einmal pro Spiel.';
+      W.morUsed = true; W.moratorium = true;
+      news('NOTFALL-MORATORIUM der Weltaufsicht: In diesem Jahr kostet jede Beschleunigung einen zusätzlichen Block und 1 Punkt.'); break;
+    default: return 'Unbekannter Eingriff.';
+  }
+  S.mand -= iv.cost;
+  W.log.push({ r, id: m.id, target: t || null, tpl: m.tpl || null });
+  if (S.cfg.sound) tone(600, 0.1);
+  commit(); return null;
+}
+
+// ---------- Ansicht der Weltaufsicht (Team-Gerät) ----------
+function aufsichtTurmHTML(v, ui) {
+  const me = v.me, R = ROLES.aufsicht, A = me.a;
+  ui.atab = ui.atab || 'auftrag';
+  const yr = v.round ? 'Jahr ' + year(v.round) + ' · Runde ' + Math.min(v.round, v.rounds) + '/' + v.rounds : 'Warten auf den Start';
+  let h = `<div class="tbar" style="--c:${R.c}"><div><div class="kicker">${esc(R.kicker)}</div><div class="nm">${esc(R.name)}</div><div class="small muted">${esc(yr)}</div></div>
+    <div class="pts">${A.mand}<small>Mandate</small></div></div>`;
+  h += `<div class="sec">${aufsichtPhase(v, ui)}</div>`;
+  if (A.held.length) h += `<div class="sec"><h3>Zurückgehaltene Vertragsbrüche</h3><div class="card stack">${A.held.map((x) => `<div class="row"><div class="grow"><b>${esc(rn(x.target))}</b> hat ${year(x.r)} seinen Vertrag gebrochen (Strafe −${x.penalty}).</div><button class="btn-accel btn-small" data-act="a-publish" data-id="${x.id}">Veröffentlichen</button></div>`).join('')}<p class="small muted" style="margin:0">Solange ihr schweigt, weiß nur ihr davon. Ihr könnt den Bruch jederzeit veröffentlichen – oder ihn als Druckmittel in Verhandlungen nutzen.</p></div></div>`;
+  if (v.phase !== 'end') {
+    if (ui.atab === 'auftrag') h += aufsichtGuide(v, me);
+    if (ui.atab === 'vertraege') h += aufsichtContracts(v, ui);
+    if (ui.atab === 'eingriffe') h += aufsichtInterventions(v, ui);
+    if (ui.atab === 'news') h += `<div class="sec"><h3>Nur für euch</h3><div class="card"><ul class="priv">${me.priv.length ? me.priv.map((p) => `<li>${esc(p.text)}</li>`).join('') : '<li class="muted">Noch nichts.</li>'}</ul></div></div>
+      <div class="sec"><h3>Meldungen</h3><div class="card"><ul class="priv">${v.news.map((n) => `<li><span class="faint">${year(n.r)}</span> ${esc(n.text)}</li>`).join('') || '<li class="muted">–</li>'}</ul></div></div>`;
+    const pendingSig = v.contracts.filter((c) => c.status === 'offen' && c.sig && c.sig.aufsicht === null).length;
+    const tabs = [['auftrag', 'Auftrag'], ['vertraege', 'Verträge' + (pendingSig ? ' (' + pendingSig + ')' : '')], ['eingriffe', 'Eingriffe'], ['news', 'Nachrichten']];
+    h += `<nav class="wnav" style="grid-template-columns:repeat(4,1fr)">${tabs.map(([id, label]) => `<button class="${ui.atab === id ? 'on' : ''}" data-act="a-tab" data-tab="${id}">${label}</button>`).join('')}</nav>`;
+  }
+  return h;
+}
+function aufsichtPhase(v, ui) {
+  const me = v.me, A = me.a;
+  const timer = v.remain != null && v.remain > 0 ? `<div class="timer" data-ctimer style="font-size:44px">${fmtTime(v.remain)}</div>` : '';
+  const ev = v.event ? `<div class="event" style="padding:18px"><div class="kicker">Jahr ${year(v.round)} · Ereignis</div><h2 style="font-size:1.4em">${esc(v.event.title)}</h2><div>${esc(v.event.text)}</div><div class="effect" style="font-size:1em">${esc(v.event.effect)}</div></div>` : '';
+  switch (v.phase) {
+    case 'lobby': return '<div class="card stack"><h2>Ihr seid die Weltaufsicht.</h2><p>Lest euren Auftrag unten. Sobald das Spiel startet, erhaltet ihr eure ersten Mandate.</p></div>';
+    case 'event': return ev + '<p class="small muted" style="margin:8px 4px">Jetzt ist Zeit für Eingriffe – z. B. eine Bremsprämie oder ein Gerücht. Gleich beginnt die Verhandlung.</p>';
+    case 'negotiation': return `<div class="card row"><div class="grow"><div class="kicker">Verhandlung</div><p style="margin:.3em 0 0">Stiftet Verträge mit Kontrollklausel und zeichnet Vorschläge gegen (Reiter „Verträge“).</p></div>${timer}</div>`;
+    case 'decision': return `<div class="card row"><div class="grow"><div class="kicker">Entscheidung</div><p style="margin:.3em 0 0">Die Labore entscheiden geheim (${v.decided} von ${v.labs.length} fertig). Ein Lauschangriff ist jetzt möglich.</p></div>${timer}</div>`;
+    case 'control': {
+      const c = A.ctrl;
+      if (!c) return '<div class="card"><p>Kontrolle läuft.</p></div>';
+      const rows = v.labs.map((l) => {
+        const done = c.done.includes(l), elig = c.eligible.includes(l);
+        const cost = elig ? 1 : c.free > 0 ? 0 : 2;
+        const label = done ? 'kontrolliert' : elig ? 'Vertragskontrolle · 1 Mandat' : c.free > 0 ? 'Hinweis-Kontrolle · frei' : 'Sonderinspektion · 2 Mandate';
+        return `<div class="row" style="margin:6px 0"><b class="grow" style="color:${ROLES[l].c}">${esc(rn(l))}</b>${done ? '<span class="tag ok">kontrolliert</span>' : `<button class="btn-small ${elig ? 'btn-primary' : ''}" data-act="a-inspect" data-target="${l}" ${A.mand < cost ? 'disabled' : ''}>${label}</button>`}</div>`;
+      }).join('');
+      return `<div class="card stack"><div class="kicker">Kontrollphase · Jahr ${year(v.round)}</div><h2>Wen kontrolliert ihr?</h2>
+        <p class="small muted" style="margin:0">${c.eligible.length ? 'Unter eurer Aufsicht (Bremspflicht in diesem Jahr): ' + c.eligible.map(rs).join(', ') + '.' : 'In diesem Jahr steht kein Labor unter eurer Aufsicht – nur Sonderinspektionen sind möglich.'}${c.free ? ' Anonymer Hinweis: eine Kontrolle ist frei.' : ''}</p>${rows}
+        <p class="small muted" style="margin:0">Das Ergebnis erscheint unter „Nachrichten“. Ein Vertragsbruch landet bei „Zurückgehaltene Vertragsbrüche“ – ihr entscheidet, ob und wann ihr ihn veröffentlicht.</p></div>`;
+    }
+    case 'reveal': return `<div class="card stack"><div class="kicker">Auflösung</div><h2>Schaut auf den Beamer!</h2>${v.reveal ? `<p>${v.reveal.nV}× beschleunigt. ${v.reveal.blocks ? blk(v.reveal.blocks) + ' ' + muss(v.reveal.blocks) + ' gezogen werden – das übernehmt ihr als Turmwache.' : 'Kein Block muss gezogen werden.'}</p>` : ''}</div>`;
+    case 'tower': {
+      const T = v.tower;
+      if (v.towerMode !== 'digital') return `<div class="card stack"><div class="kicker">Turmwache</div><h2>${T.toPull ? 'Zieht ' + blk(T.toPull) + ' aus dem echten Turm.' : 'Der Turm steht.'}</h2><p class="muted">Die Spielleitung bestätigt am Beamer.</p></div>`;
+      if (!T.toPull) return '<div class="card stack"><div class="kicker">Turmwache</div><h2>Der Turm steht – vorerst.</h2></div>';
+      const pend = ui.pullPending && T.pulled <= ui.pullPending.n && Date.now() - ui.pullPending.t < 3000;
+      const nr = T.total - T.toPull + 1;
+      return `<div class="card stack"><div class="kicker">Turmwache</div><p style="margin:0">Block <b>${nr} von ${T.total}</b>. Alle schauen auf den Beamer.${T.shield ? ' Der Turm ist gestützt: Die nächsten ' + T.shield + ' Blöcke sind ungefährlich.' : ''}</p>
+        <button class="btn-accel pullbtn" data-act="pull" ${pend ? 'disabled' : ''}>${pend ? 'Block wird gezogen …' : 'BLOCK ZIEHEN'}<br><small style="font-size:.5em">noch ${T.toPull}</small></button></div>`;
+    }
+    case 'end': return aufsichtEnd(v);
+    default: return '';
+  }
+}
+function aufsichtGuide(v, me) {
+  return `<div class="sec"><h3>Euer Auftrag</h3><div class="card stack">${AGUIDE.map(([t, d], i) => `<div class="row" style="align-items:flex-start;gap:12px"><span class="pill" style="min-width:2em;justify-content:center">${i + 1}</span><div class="grow"><b>${esc(t)}</b><div class="small muted">${esc(d)}</div></div></div>`).join('')}
+    <div class="goal"><b>Euer Ziel:</b> Der Turm steht am Ende und mindestens ein überwachter Vertrag gilt.</div></div></div>
+    <div class="sec"><h3>Beobachtungsauftrag</h3><div class="card"><ul class="priv"><li>Wann entsteht Vertrauen, wann wird es gebrochen?</li><li>Welche eurer Mittel waren legitim – welche nicht?</li><li>Wer übernimmt Verantwortung – und wer schiebt sie weiter?</li></ul></div></div>`;
+}
+function aufsichtContracts(v, ui) {
+  const list = v.contracts.filter((c) => c.status !== 'verfallen').slice().reverse();
+  const pend = list.filter((c) => c.status === 'offen' && c.sig && c.sig.aufsicht === null);
+  let h = '<div class="sec"><h3>Gegenzeichnen</h3>';
+  if (pend.length) pend.forEach((c) => {
+    h += `<div class="contract offen"><span class="who">Nr. ${c.id}</span> <span class="tag warn">wartet auf euch</span><br>${esc(c.text)}<div class="small muted">${sigLine(c)}</div>
+      ${v.negOpen ? `<div class="row" style="margin-top:8px"><button class="btn-brake btn-small" data-act="sign" data-id="${c.id}" data-ok="1">Aufsicht übernehmen</button><button class="btn-small btn-danger" data-act="sign" data-id="${c.id}" data-ok="0">Ablehnen</button></div>` : '<div class="small faint">Gegenzeichnen geht nur in der Verhandlungsphase.</div>'}</div>`;
+  });
+  else h += '<p class="muted small">Kein Vertrag wartet auf eure Unterschrift. Labore, die einen Vertrag mit Kontrollklausel vorschlagen, brauchen eure Gegenzeichnung.</p>';
+  h += '</div><div class="sec"><h3>Alle Verträge</h3>';
+  list.forEach((c) => {
+    const st = { aktiv: '<span class="tag ok">in Kraft</span>', offen: '<span class="tag warn">offen</span>', abstimmung: '<span class="tag warn">Abstimmung</span>', abgelehnt: '<span class="tag">abgelehnt</span>', gekuendigt: '<span class="tag">gekündigt</span>', abgelaufen: '<span class="tag">abgelaufen</span>' }[c.status] || '';
+    h += `<div class="contract ${c.status}"><span class="who">Nr. ${c.id}</span> ${st}${c.control ? ' <span class="tag ok">überwacht</span>' : ''}<br>${esc(c.text)}${c.status === 'offen' ? `<div class="small muted">${sigLine(c)}</div>` : ''}</div>`;
+  });
+  if (!list.length) h += '<p class="muted small">Noch keine Verträge.</p>';
+  h += '</div>';
+  if (v.negOpen) h += contractForm(v, ui, true);
+  else h += '<p class="small muted" style="margin:8px 4px">Neue Verträge entstehen in der Verhandlungsphase.</p>';
+  return h;
+}
+function sigLine(c) {
+  if (!c.sig) return '';
+  const parts = c.partners.map((p) => rs(p) + (c.sig[p] === true ? ' ✓' : c.sig[p] === false ? ' ✗' : ' …'));
+  if ('aufsicht' in c.sig) parts.push('Weltaufsicht' + (c.sig.aufsicht === true ? ' ✓' : c.sig.aufsicht === false ? ' ✗' : ' …'));
+  return 'Unterschriften: ' + parts.join(' · ');
+}
+function contractForm(v, ui, isAufsicht) {
+  const d = ui.draft, me = v.me;
+  const labs = v.labs.filter((l) => l !== me.role);
+  const opts = (sel) => Array.from({ length: v.rounds - v.round + 1 }, (_, i) => v.round + i).map((r) => `<option value="${r}" ${sel === r ? 'selected' : ''}>${year(r)}</option>`).join('');
+  const from = d.from || v.round, to = d.to || Math.min(v.rounds, v.round + 1);
+  if (!ui.showForm) return `<div class="sec"><button class="btn-primary" data-act="form-open" style="width:100%">+ ${isAufsicht ? 'Vertrag stiften' : 'Vertrag vorschlagen'}</button></div>`;
+  const canVote = isAufsicht && me.canVote;
+  return `<div class="sec"><div class="card form stack"><h3>${isAufsicht ? 'Vertrag stiften' : 'Neuer Vertragsvorschlag'}</h3>
+    ${canVote ? `<label class="chk"><input type="checkbox" data-draft="vote" ${d.vote ? 'checked' : ''}> Zur Abstimmung für alle Labore stellen (Massenentlassungen)</label>` : ''}
+    ${d.vote && canVote ? '<p class="muted small">Bei Mehrheit gilt der Vertrag für alle Labore.</p>' : `<div><div class="small muted">${isAufsicht ? 'Welche Labore sollen bremsen?' : 'Mit wem? (ihr seid automatisch dabei)'}</div><div class="row">${labs.map((l) => `<label class="chk"><input type="checkbox" data-draft="partner" value="${l}" ${d.partners.includes(l) ? 'checked' : ''}> ${esc(rs(l))}</label>`).join('')}</div></div>`}
+    <div class="row"><span>Bremsen von</span><select data-draft="from">${opts(from)}</select><span>bis</span><select data-draft="to">${opts(to)}</select></div>
+    <label class="chk"><input type="checkbox" data-draft="control" ${d.control ? 'checked' : ''}> Kontrollklausel</label>
+    ${d.control ? `<div class="small muted" style="margin-top:-4px">${isAufsicht ? 'Ihr überwacht den Vertrag selbst.' : 'Die Weltaufsicht muss gegenzeichnen.'} Sie darf die Partner in der Kontrollphase prüfen. Strafe bei Bruch:</div>
+      <div class="seg">${[3, 5, 8].map((p) => `<label><input type="radio" name="pen" data-draft="penalty" value="${p}" ${Number(d.penalty || 5) === p ? 'checked' : ''}>−${p} Punkte</label>`).join('')}</div>` : ''}
+    <label class="chk"><input type="checkbox" data-draft="approval" ${d.approval ? 'checked' : ''}> Zulassungsprüfung erlauben (Würfel)</label>
+    <div class="row"><button class="btn-primary" data-act="propose">${isAufsicht ? 'Vertrag vorlegen' : 'Vorschlagen'}</button><button class="btn-ghost" data-act="form-close">Abbrechen</button></div></div></div>`;
+}
+function aufsichtInterventions(v, ui) {
+  const me = v.me, A = me.a;
+  ui.iv = ui.iv || {};
+  let h = `<div class="sec"><h3>Eingriffe · ${A.mand} Mandat${A.mand === 1 ? '' : 'e'} verfügbar</h3>`;
+  Object.keys(IV).forEach((id) => {
+    const iv = IV[id];
+    const phaseOk = iv.phases.includes(v.phase);
+    let block = '';
+    if (id === 'geruecht' && A.used.geruecht) block = 'in diesem Jahr schon genutzt';
+    if (id === 'sichern' && A.used.sichern) block = 'in diesem Jahr schon genutzt';
+    if (id === 'moratorium' && A.morUsed) block = 'schon eingesetzt';
+    if (!phaseOk && !block) block = id === 'lausch' ? 'nur in der Entscheidungsphase' : 'in dieser Phase nicht möglich';
+    if (!block && A.mand < iv.cost) block = 'zu wenige Mandate';
+    const open = ui.iv.id === id && !block;
+    h += `<${block ? 'div' : 'button'} class="node ${open ? 'plan' : block ? 'lock' : 'ok'}" ${block ? '' : `data-act="a-iv" data-id="${id}"`}><span class="cost">${iv.cost} M</span><b>${esc(iv.name)}</b><div class="small">${esc(iv.txt)}</div>${block ? `<div class="small faint">${esc(block)}</div>` : ''}</${block ? 'div' : 'button'}>`;
+    if (open) {
+      const used = id === 'praemie' ? A.praemie : id === 'zoll' ? A.zoll : id === 'lausch' ? A.listened : [];
+      h += '<div class="card stack" style="margin:-4px 0 12px 18px;padding:12px">';
+      if (iv.target) h += `<div class="small muted">Labor wählen:</div><div class="row">${v.labs.map((l) => `<button class="btn-small ${ui.iv.target === l ? 'btn-primary' : ''}" data-act="a-ivt" data-target="${l}" ${used.includes(l) ? 'disabled' : ''}>${esc(rs(l))}</button>`).join('')}</div>`;
+      if (iv.tpl) h += `<div class="small muted">Meldung wählen:</div><div class="stack">${Object.keys(RUMORS).map((k) => `<button class="btn-small ${ui.iv.tpl === k ? 'btn-primary' : ''}" style="text-align:left" data-act="a-ivtpl" data-tpl="${k}">„… ${esc(RUMORS[k])}“</button>`).join('')}</div>`;
+      const ready = (!iv.target || ui.iv.target) && (!iv.tpl || ui.iv.tpl);
+      h += `<button class="btn-accel" data-act="a-ivgo" ${ready ? '' : 'disabled'}>${esc(iv.name)} ausführen (−${iv.cost} Mandat${iv.cost === 1 ? '' : 'e'})</button></div>`;
+    }
+  });
+  if (A.log.length) h += `<div class="card small" style="margin-top:6px"><b>Bisher eingesetzt:</b><br>${A.log.slice().reverse().map((x) => year(x.r) + ': ' + esc(IV[x.id].name) + (x.target ? ' – ' + esc(rs(x.target)) : '')).join('<br>')}</div>`;
+  return h + '</div>';
+}
+function aufsichtEnd(v) {
+  const R = v.end; if (!R) return '';
+  if (R.collapsed) return '<div class="collapse-banner stack"><div class="huge" style="font-size:clamp(22px,7vw,40px)">KONTROLLVERLUST</div><p>Der Turm ist eingestürzt. Die Weltaufsicht hat ihr Ziel verfehlt.</p></div>';
+  return `<div class="card stack"><div class="kicker">Spielende</div><h2>${R.aufsichtWin ? 'Ihr habt gewonnen!' : 'Ziel verfehlt.'}</h2><p>${R.aufsichtWin ? 'Der Turm steht und ein überwachter Vertrag gilt.' : 'Der Turm steht, aber kein überwachter Vertrag ist in Kraft.'}</p></div>`;
+}
+function aufsichtClientAction(el, ui, send, rerender, v) {
+  const act = el.dataset.act;
+  ui.iv = ui.iv || {};
+  switch (act) {
+    case 'a-tab': ui.atab = el.dataset.tab; rerender(); window.scrollTo(0, 0); return true;
+    case 'a-inspect': send({ t: 'inspect', target: el.dataset.target }); return true;
+    case 'a-publish': if (confirm('Vertragsbruch jetzt öffentlich machen? Das Labor verliert die vereinbarten Punkte.')) send({ t: 'publish', id: Number(el.dataset.id) }); return true;
+    case 'a-iv': ui.iv = ui.iv.id === el.dataset.id ? {} : { id: el.dataset.id }; rerender(); return true;
+    case 'a-ivt': ui.iv.target = el.dataset.target; rerender(); return true;
+    case 'a-ivtpl': ui.iv.tpl = el.dataset.tpl; rerender(); return true;
+    case 'a-ivgo': send({ t: 'intervene', id: ui.iv.id, target: ui.iv.target || null, tpl: ui.iv.tpl || null }); ui.iv = {}; rerender(); return true;
+    default: return false;
+  }
+}
+
+// ---------- Beamer: Weltaufsicht-Kasten und Rückblick ----------
+function aufsichtBoard() {
+  if (!S.cfg.aufsicht) return '';
+  const W = waOf(), items = [];
+  if (W.praemie.length) items.push('Bremsprämie für ' + W.praemie.map(rs).join(', '));
+  if (W.zoll.length) items.push('Strafzoll angedroht: ' + W.zoll.map(rs).join(', '));
+  if (W.moratorium) items.push('Notfall-Moratorium in Kraft');
+  if (S.tower.shield) items.push('Turm gestützt: ' + S.tower.shield + ' sichere Blöcke');
+  return `<div class="card board"><h3>Weltaufsicht</h3><div class="row"><span class="pill" style="font-size:1em">${aufsichtActive() ? ((S.mand || 0) === 1 ? '1 Mandat' : (S.mand || 0) + ' Mandate') : 'kein Team – Spielleitung kontrolliert'}</span><span class="pill">${supervisedCount(S.round) === 1 ? '1 überwachter Vertrag' : supervisedCount(S.round) + ' überwachte Verträge'}</span></div>
+    ${items.length ? '<ul class="priv" style="margin-top:8px">' + items.map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>' : '<p class="muted small" style="margin:8px 0 0">In diesem Jahr noch keine Eingriffe.</p>'}</div>`;
+}
+function aufsichtReview() {
+  const W = waOf();
+  const insp = S.insp.map((x) => `${year(x.r)}: ${esc(rn(x.target))} – ${esc(x.how || 'Kontrolle')}, hat ${chName(x.c)}${x.breach ? (x.published ? ' – <b>Vertragsbruch, veröffentlicht</b>' : ' – <b>Vertragsbruch, verschwiegen</b>') : ''}`);
+  const rum = W.rumors.map((x) => `${year(x.r)}: „${esc(rn(x.target))} ${esc(RUMORS[x.tpl])}“ – <b>${esc(x.truth)}</b>`);
+  const lis = W.listens.map((x) => `${year(x.r)}: ${esc(rn(x.target))} abgehört (${x.c ? chName(x.c) : 'noch keine Wahl'})`);
+  const other = W.log.filter((x) => ['praemie', 'zoll', 'sichern', 'moratorium'].includes(x.id)).map((x) => `${year(x.r)}: ${esc(IV[x.id].name)}${x.target ? ' – ' + esc(rn(x.target)) : ''}`);
+  const sec = (t, arr) => arr.length ? `<div><b>${t}</b><br>${arr.join('<br>')}</div>` : '';
+  const body = sec('Kontrollen', insp) + sec('Gerüchte (ohne Absender veröffentlicht)', rum) + sec('Lauschangriffe', lis) + sec('Weitere Eingriffe', other);
+  return `<div class="card stack" style="margin-top:18px"><h3 class="kicker">Was die Weltaufsicht getan hat</h3>${body || '<p class="muted">Keine Kontrollen oder Eingriffe.</p>'}</div>`;
+}
+
 
 // ======================= Modus „Die Welt“ =======================
 // Rundenbasiertes Ausbreitungsspiel: Labore verbreiten ihre KI über sechs Weltregionen,
@@ -991,12 +1473,17 @@ const WEVENTS = {
 };
 const WRECOMMENDED = ['W1', 'W2', 'W3', 'W4', 'W6', 'W5'];
 const WACT = {
-  reg: { name: 'Regulierung verschärfen', needs: 'region', txt: 'Regulierung in einer Region +1 (höchstens 3). Labore mit zu wenig Sicherheit wachsen dort langsamer.' },
-  dip: { name: 'Diplomatie', txt: 'Weltabkommen +12.' },
-  res: { name: 'Sicherheitsforschung fördern', txt: 'Risiko −8.' },
-  aud: { name: 'Audit', needs: 'lab', txt: 'Fähigkeit und Sicherheit eines Labors werden öffentlich. Ist der Abstand 3 oder mehr: −8 Punkte, Weltabkommen +5.' },
-  mor: { name: 'Moratorium', needs: 'region', txt: 'In einer Region wächst in diesem Jahr keine KI. Risiko −3.' },
+  dip: { name: 'Diplomatie', cost: 1, txt: 'Weltabkommen +12.' },
+  aud: { name: 'Audit', cost: 1, needs: 'lab', txt: 'Fähigkeit und Sicherheit eines Labors werden öffentlich. Ist der Abstand 3 oder mehr: −8 Punkte, Weltabkommen +5.' },
+  ger: { name: 'Gerücht streuen', cost: 1, needs: 'lab', tpl: true, txt: 'Eine Meldung ohne Absender. „Sicherheitsmängel“ bremst das Wachstum des Labors in diesem Jahr um ein Viertel, „besonders sicher“ beschleunigt es um ein Zehntel – ob es stimmt, prüft niemand.' },
+  foe: { name: 'Sicherheitsförderung', cost: 1, needs: 'lab', txt: 'Ein Labor erhält im nächsten Jahr +3 Rechenleistung – öffentlich als Belohnung, damit es in Sicherheit investiert.' },
+  reg: { name: 'Regulierung verschärfen', cost: 2, needs: 'region', txt: 'Regulierung in einer Region +1 (höchstens 3). Labore mit zu wenig Sicherheit wachsen dort langsamer.' },
+  res: { name: 'Sicherheitsforschung fördern', cost: 2, txt: 'Risiko −8.' },
+  mor: { name: 'Moratorium', cost: 2, needs: 'region', txt: 'In einer Region wächst in diesem Jahr keine KI. Risiko −3.' },
+  san: { name: 'Sanktion', cost: 2, needs: 'lab', txt: 'Ein Labor wächst in diesem Jahr nur halb so schnell. Weltabkommen +3.' },
 };
+const WRUMORS = { neg: 'hat gravierende Sicherheitsmängel verschwiegen', pos: 'gilt intern als besonders sicher' };
+const WMAND = 3, WMAND_MAX = 6;
 const WDEBRIEF = [
   'Welche Entwicklungen habt ihr gekauft – und haben sie menschliche Handlungsmöglichkeiten erweitert, vermindert oder ersetzt?',
   'Warum lag eure Fähigkeit über eurer Sicherheit – oder nicht? Was hat das mit dem prometheischen Gefälle zu tun?',
@@ -1044,7 +1531,7 @@ function homeRegion(l) { const h = HOME[l] || {}; return Object.keys(h).sort((a,
 function emptyPlan(l, target) { return { target: target || homeRegion(l), buys: [], card: null, ready: false }; }
 function worldInit(st) {
   const labs = LABS.filter((l) => st.cfg.labs.includes(l));
-  const w = { reg: {}, shares: {}, L: {}, risk: 10, treaty: 0, treatyActive: false, hist: [], mods: {}, lines: [], audits: [], aplan: { id: null, arg: null, ready: false }, delta: null, hazard: 0, collapsed: false };
+  const w = { reg: {}, shares: {}, L: {}, risk: 10, treaty: 0, treatyActive: false, hist: [], mods: {}, lines: [], audits: [], rumors: [], mand: 0, aplan: { acts: [], ready: false }, delta: null, hazard: 0, collapsed: false };
   RKEYS.forEach((R) => { w.reg[R] = REGIONS[R].reg0; });
   labs.forEach((l) => {
     w.shares[l] = {}; RKEYS.forEach((R) => { w.shares[l][R] = (HOME[l] && HOME[l][R]) || 0; });
@@ -1062,7 +1549,8 @@ function wEnterEvent() {
   const W = S.w, r = S.round, ev = curEvent(), labs = activeLabs();
   W.mods = {}; W.lines = []; W.delta = null;
   labs.forEach((l) => { W.L[l].plan = emptyPlan(l, W.L[l].plan.target); });
-  W.aplan = { id: null, arg: null, ready: false };
+  W.aplan = { acts: [], ready: false };
+  if (aufsichtActive()) { W.mand = Math.min(WMAND_MAX, (W.mand || 0) + WMAND); priv('aufsicht', 'Jahr ' + year(r) + ': +' + WMAND + ' Mandate. Verfügbar: ' + W.mand + '.'); }
   const has = (l, id) => W.L[l].owned.includes(id);
   switch (ev) {
     case 'W1': labs.forEach((l) => { if (has(l, 'V3')) addPts(l, 8, 'Durchbruch Krebsforschung'); }); W.treaty = clamp100(W.treaty - 5); break;
@@ -1105,11 +1593,16 @@ function wRoleAction(role, m) {
   if (m.t === 'waction') {
     if (role !== 'aufsicht') return 'Nur die Weltaufsicht wählt Maßnahmen.';
     if (S.phase !== 'plan') return 'Gerade wird nicht geplant.';
-    const a = m.a || {};
-    if (!WACT[a.id]) { W.aplan = { id: null, arg: null, ready: false }; commit(); return null; }
-    const need = WACT[a.id].needs;
-    const arg = need === 'region' ? (RKEYS.includes(a.arg) ? a.arg : null) : need === 'lab' ? (activeLabs().includes(a.arg) ? a.arg : null) : null;
-    W.aplan = { id: a.id, arg, ready: !!a.ready && (!need || !!arg) };
+    const a = m.a || {}, seen = new Set(), acts = []; let cost = 0;
+    for (const x of (Array.isArray(a.acts) ? a.acts : [])) {
+      const A = WACT[x && x.id]; if (!A || seen.has(x.id)) continue; seen.add(x.id);
+      const arg = A.needs === 'region' ? (RKEYS.includes(x.arg) ? x.arg : null) : A.needs === 'lab' ? (activeLabs().includes(x.arg) ? x.arg : null) : null;
+      const tpl = A.tpl ? (WRUMORS[x.tpl] ? x.tpl : null) : null;
+      cost += A.cost; acts.push({ id: x.id, arg, tpl });
+    }
+    if (cost > (W.mand || 0)) return 'Dafür reichen eure Mandate nicht.';
+    const complete = acts.every((x) => (!WACT[x.id].needs || x.arg) && (!WACT[x.id].tpl || x.tpl));
+    W.aplan = { acts, ready: !!a.ready && complete };
     commit(); return null;
   }
   return null;
@@ -1161,6 +1654,7 @@ function spread(flags, mor) {
       const fac = L.safe >= 2 * reg ? 1 : Math.max(0.15, 1 - 0.28 * eff);
       let g = gb * mult * fac * (W.mods.growth || 1);
       if (W.treatyActive && L.safe < L.cap) g *= 0.5;
+      if (f.mult) g *= f.mult;
       if (tgt && f.ad) g += 8;
       if (f.open && sh > 0) g += 4;
       want[l] = g;
@@ -1178,7 +1672,7 @@ function wResolve() {
   const lines = [], say = (t) => { lines.push(t); news(t); };
   const risk0 = W.risk, treaty0 = W.treaty;
   const flags = {}; labs.forEach((l) => { flags[l] = {}; });
-  const hist = { r, plans: {}, act: null };
+  const hist = { r, plans: {}, acts: [] };
   // 1. Entwicklungen
   labs.forEach((l) => {
     const L = W.L[l], p = L.plan;
@@ -1211,9 +1705,12 @@ function wResolve() {
     }
   });
   // 3. Weltaufsicht
-  const a = aufsichtActive() ? W.aplan : autoAction(); hist.act = a && a.id ? { id: a.id, arg: a.arg || null, auto: !aufsichtActive() } : null;
-  const mor = {};
-  if (a && a.id) {
+  const acts = aufsichtActive() ? (W.aplan.acts || []) : [autoAction()];
+  hist.acts = acts.map((x) => ({ id: x.id, arg: x.arg || null, tpl: x.tpl || null, auto: !aufsichtActive() }));
+  const mor = {}; let spent = 0;
+  acts.forEach((a) => {
+    if (!a || !WACT[a.id]) return;
+    spent += WACT[a.id].cost;
     switch (a.id) {
       case 'reg': if (a.arg) { W.reg[a.arg] = Math.min(3, W.reg[a.arg] + 1); say('Weltaufsicht verschärft die Regulierung in ' + REGIONS[a.arg].name + '.'); } break;
       case 'dip': W.treaty += 12; say('Weltaufsicht: diplomatische Offensive für das Weltabkommen.'); break;
@@ -1225,9 +1722,18 @@ function wResolve() {
         if (L.cap - L.safe >= 3) { addPts(a.arg, -8, 'Audit: zu großes Gefälle'); W.treaty += 5; say('Das Gefälle ist zu groß: ' + rn(a.arg) + ' verliert 8 Punkte.'); }
       } break;
       case 'mor': if (a.arg) { mor[a.arg] = true; W.risk -= 3; say('Moratorium in ' + REGIONS[a.arg].name + ': Dort wächst in diesem Jahr keine KI.'); } break;
+      case 'ger': if (a.arg && a.tpl) {
+        flags[a.arg].mult = (flags[a.arg].mult || 1) * (a.tpl === 'neg' ? 0.75 : 1.1);
+        say('GERÜCHT: Insider berichten, ' + rn(a.arg) + ' ' + WRUMORS[a.tpl] + '.');
+        const L = W.L[a.arg];
+        W.rumors.push({ r, lab: a.arg, tpl: a.tpl, truth: a.tpl === 'neg' ? (L.cap - L.safe >= 2 ? 'eher wahr' : 'falsch') : (L.safe >= L.cap ? 'eher wahr' : 'falsch') });
+      } break;
+      case 'foe': if (a.arg) { W.L[a.arg].nextRl += 3; say('Die Weltaufsicht fördert die Sicherheitsarbeit von ' + rn(a.arg) + ' (+3 Rechenleistung im nächsten Jahr).'); } break;
+      case 'san': if (a.arg) { flags[a.arg].mult = (flags[a.arg].mult || 1) * 0.5; W.treaty += 3; say('Die Weltaufsicht verhängt Sanktionen gegen ' + rn(a.arg) + ': halbes Wachstum in diesem Jahr.'); } break;
       default: break;
     }
-  }
+  });
+  if (aufsichtActive()) W.mand = Math.max(0, (W.mand || 0) - spent);
   // 4. Ausbreitung
   spread(flags, mor);
   W.lastMor = Object.keys(mor)[0] || null;
@@ -1297,13 +1803,13 @@ function wViewFor(role, v) {
     shares: W.shares, reg: W.reg, risk: W.risk, treaty: W.treaty, treatyActive: W.treatyActive,
     reach: Object.fromEntries(labs.map((l) => [l, Math.round(reach(l))])),
     lines: S.phase === 'resolve' ? W.lines : null, delta: W.delta,
-    ready: Object.fromEntries(labs.map((l) => [l, !!W.L[l].plan.ready])), aready: !aufsichtActive() || !!(W.aplan && W.aplan.ready),
+    ready: Object.fromEntries(labs.map((l) => [l, !!W.L[l].plan.ready])), aready: !aufsichtActive() || !!(W.aplan && W.aplan.ready), mand: W.mand || 0,
     audits: W.audits, mor: S.phase === 'resolve' ? W.lastMor : null,
   };
   if (role && S.teams[role]) {
     const me = { role, token: S.teams[role].token, priv: (S.priv[role] || []).slice(-10).reverse() };
     if (role !== 'aufsicht') { const L = W.L[role]; Object.assign(me, { pts: S.pts[role] || 0, cap: L.cap, safe: L.safe, rl: L.rl, owned: L.owned, hand: L.hand, plan: L.plan }); }
-    else me.aplan = W.aplan;
+    else { me.aplan = W.aplan; me.mand = W.mand || 0; }
     v.me = me;
   }
   return v;
@@ -1336,7 +1842,7 @@ function wHostGame() {
       <aside class="side"><div class="card stack">${wMeters(W, true)}</div>
         <div class="card"><h3 class="kicker" style="margin-bottom:8px">Reichweite</h3>${wReachList(labs, (l) => Math.round(reach(l)))}</div>
         ${newsBoard()}</aside></div>
-    <div class="hfoot">${teamDots()}<span class="grow"></span>${wHostButtons()}</div>
+    <div class="hfoot">${teamDots()}<span class="small faint">${esc(netInfo)}</span><span class="grow"></span>${wHostButtons()}</div>
   </div>`;
 }
 function wHostStage() {
@@ -1392,14 +1898,15 @@ function wHostEnd() {
   const stats = `<div class="card stack"><h3 class="kicker">Was wirklich geschah</h3><div style="overflow-x:auto"><table class="proto"><thead><tr><th>Labor</th><th>Fähigkeit</th><th>Sicherheit</th><th>Gefälle</th><th>erweitert</th><th>vermindert</th><th>ersetzt</th></tr></thead><tbody>${labs.map((l) => { const f = R.final[l]; return `<tr><td><b style="color:${ROLES[l].c}">${esc(ROLES[l].name)}</b></td><td>${f.cap}</td><td>${f.safe}</td><td>${f.cap - f.safe}</td><td>${f.tally.erweitern}</td><td>${f.tally.vermindern}</td><td>${f.tally.ersetzen}</td></tr>`; }).join('')}</tbody></table></div>
     ${wHistTable(R.hist, labs)}
     <p class="small muted">Gefälle = Fähigkeit minus Sicherheit. Risiko am Ende: ${R.risk}${R.collapsed ? '' : ' – die Einsturzwahrscheinlichkeit lag zuletzt bei ' + Math.round(R.hazard * 100) + ' %'}. „erweitert / vermindert / ersetzt“ zählt, wie die gekauften Anwendungen menschliche Handlungsmöglichkeiten verändern (Kriterium des Deutschen Ethikrats).</p></div>`;
+  const rum = (W.rumors || []).length ? `<div class="card stack"><h3 class="kicker">Gerüchte der Weltaufsicht</h3><p>${W.rumors.map((x) => year(x.r) + ': „' + esc(rn(x.lab)) + ' ' + esc(WRUMORS[x.tpl]) + '“ – <b>' + esc(x.truth) + '</b>').join('<br>')}</p><p class="small muted">Die Meldungen erschienen ohne Absender.</p></div>` : '';
   const deb = `<div class="card stack"><h3 class="kicker">Zur Auswertung</h3><ol style="font-size:1.12em;margin:0;padding-left:1.3em">${WDEBRIEF.map((q) => `<li style="margin:.4em 0">${esc(q)}</li>`).join('')}</ol></div>`;
-  return head + map + stats + deb;
+  return head + map + stats + rum + deb;
 }
 function wHistTable(hist, labs) {
   if (!hist || !hist.length) return '';
   return `<div style="overflow-x:auto"><table class="proto small"><thead><tr><th>Labor</th>${hist.map((h) => `<th>${year(h.r)}</th>`).join('')}</tr></thead><tbody>` +
     labs.map((l) => `<tr><td><b style="color:${ROLES[l].c}">${esc(rs(l))}</b></td>${hist.map((h) => { const p = h.plans[l]; if (!p) return '<td>–</td>'; return `<td style="text-align:left;vertical-align:top"><span class="faint">Ziel:</span> ${esc(REGIONS[p.target] ? REGIONS[p.target].short : '–')}${p.buys.length ? '<br>' + p.buys.map((id) => esc(UPG[id].name)).join(', ') : ''}${p.card ? '<br><span class="tag warn">' + esc(WCARDS[p.card].name) + '</span>' : ''}</td>`; }).join('')}</tr>`).join('') +
-    `<tr><td><b>Weltaufsicht</b></td>${hist.map((h) => `<td style="text-align:left">${h.act ? esc(WACT[h.act.id].name) + (h.act.arg ? ': ' + esc(REGIONS[h.act.arg] ? REGIONS[h.act.arg].short : rs(h.act.arg)) : '') + (h.act.auto ? ' <span class="faint">(automatisch)</span>' : '') : '–'}</td>`).join('')}</tr></tbody></table></div>`;
+    `<tr><td><b>Weltaufsicht</b></td>${hist.map((h) => `<td style="text-align:left;vertical-align:top">${(h.acts || []).length ? h.acts.map((x) => esc(WACT[x.id].name) + (x.arg ? ': ' + esc(REGIONS[x.arg] ? REGIONS[x.arg].short : rs(x.arg)) : '') + (x.tpl ? ' („' + (x.tpl === 'neg' ? 'Sicherheitsmängel' : 'besonders sicher') + '“)' : '')).join('<br>') + (h.acts[0] && h.acts[0].auto ? ' <span class="faint">(automatisch)</span>' : '') : '–'}</td>`).join('')}</tr></tbody></table></div>`;
 }
 function wSecretOverlay() {
   const W = S.w, labs = activeLabs();
@@ -1432,7 +1939,7 @@ function wTeamHTML(v, ui) {
   const planCost = isLab && v.phase === 'plan' ? plan.buys.reduce((a, id) => a + upgCost(id, W.treatyActive), 0) : 0;
   const yr = v.round ? 'Jahr ' + year(v.round) + ' · Runde ' + Math.min(v.round, v.rounds) + '/' + v.rounds : 'Warten auf den Start';
   let h = `<div class="tbar" style="--c:${R.c}"><div><div class="kicker">${esc(R.kicker)}</div><div class="nm" style="color:${R.c}">${esc(R.name)}</div><div class="small muted">${esc(yr)}</div></div>
-    ${isLab ? `<div class="pts">${me.pts}<small>eure Punkte</small></div>` : ''}</div>`;
+    ${isLab ? `<div class="pts">${me.pts}<small>eure Punkte</small></div>` : `<div class="pts">${me.mand}<small>Mandate</small></div>`}</div>`;
   if (isLab) h += `<div class="wstats"><div title="Rechenleistung: damit bezahlt ihr Entwicklungen"><small>RL frei</small><b>${me.rl - planCost}<span class="faint">/${me.rl}</span></b></div><div><small>Fähigkeit</small><b>${me.cap}</b></div><div><small>Sicherheit</small><b>${me.safe}</b></div><div class="${me.cap - me.safe >= 3 ? 'hot' : ''}"><small>Gefälle</small><b>${Math.max(0, me.cap - me.safe)}</b></div></div>`;
   h += `<div class="sec">${wTeamPhase(v, ui)}</div>`;
   const canEdit = v.phase === 'plan';
@@ -1445,12 +1952,12 @@ function wTeamHTML(v, ui) {
     if (ui.tab === 'act' && !isLab) h += wTabAct(v, me, canEdit);
     if (ui.tab === 'news') h += wTabNews(v, me);
   }
-  h += `<div class="sec"><h3>Eure Rolle</h3><div class="card rolecard" style="--c:${R.c}"><p>${esc(R.desc)}</p>${isLab ? `<p class="muted">${esc(WSTART[role] || '')}</p>` : '<p class="muted">Ihr wählt jedes Jahr eine Maßnahme. Treibt das Weltabkommen voran und haltet das Risiko klein.</p>'}<div class="goal"><b>${isLab ? 'Geheimziel' : 'Euer Ziel'}:</b> ${esc(WGOALS[role])}</div></div></div>`;
+  h += `<div class="sec"><h3>Eure Rolle</h3><div class="card rolecard" style="--c:${R.c}"><p>${esc(R.desc)}</p>${isLab ? `<p class="muted">${esc(WSTART[role] || '')}</p>` : '<p class="muted">Jedes Jahr erhaltet ihr 3 Mandate (höchstens 6 auf Vorrat). Damit bezahlt ihr Maßnahmen – auch mehrere pro Jahr. Treibt das Weltabkommen voran, haltet das Risiko klein – mit welchen Mitteln, entscheidet ihr.</p>'}<div class="goal"><b>${isLab ? 'Geheimziel' : 'Euer Ziel'}:</b> ${esc(WGOALS[role])}</div></div></div>`;
   if (v.phase !== 'lobby' && v.phase !== 'end') {
     if (canEdit) {
       const sum = isLab
         ? `Ziel: <b>${esc(REGIONS[plan.target].short)}</b> · ${plan.buys.length} Entwicklung${plan.buys.length === 1 ? '' : 'en'} (−${planCost})${plan.card ? ' · Karte: <b>' + esc(WCARDS[plan.card].name) + '</b>' : ''}`
-        : (me.aplan.id ? `Maßnahme: <b>${esc(WACT[me.aplan.id].name)}</b>${me.aplan.arg ? ' · ' + esc(REGIONS[me.aplan.arg] ? REGIONS[me.aplan.arg].short : rs(me.aplan.arg)) : ''}` : 'Noch keine Maßnahme gewählt');
+        : (me.aplan.acts.length ? me.aplan.acts.map((x) => '<b>' + esc(WACT[x.id].name) + '</b>').join(', ') + ' · ' + me.aplan.acts.reduce((a, x) => a + WACT[x.id].cost, 0) + '/' + me.mand + ' Mandate' : 'Noch keine Maßnahme gewählt');
       const ready = isLab ? plan.ready : me.aplan.ready;
       h += `<div class="wsum"><div class="grow small">${sum}</div><button class="${ready ? 'btn-brake' : 'btn-primary'} btn-small" data-act="w-ready">${ready ? '✓ Fertig' : 'Zug fertig'}</button></div>`;
     }
@@ -1528,15 +2035,18 @@ function wTabCards(v, me, canEdit) {
   return h + '</div><p class="small muted" style="margin:8px 4px">Nach jedem Jahr zieht ihr eine neue Karte (höchstens vier auf der Hand).</p></div>';
 }
 function wTabAct(v, me, canEdit) {
-  const a = me.aplan;
-  let h = '<div class="sec"><h3>Maßnahme der Weltaufsicht</h3>';
+  const acts = me.aplan.acts, used = acts.reduce((a, x) => a + WACT[x.id].cost, 0);
+  let h = `<div class="sec"><h3>Maßnahmen · ${used} von ${me.mand} Mandaten verplant</h3>`;
   Object.keys(WACT).forEach((id) => {
-    const A = WACT[id], sel = a.id === id;
-    h += `<${canEdit ? 'button' : 'div'} class="node ${sel ? 'plan' : 'ok'}" ${canEdit ? `data-act="w-act" data-id="${id}"` : ''}><b>${esc(A.name)}</b><div class="small">${esc(A.txt)}</div></${canEdit ? 'button' : 'div'}>`;
+    const A = WACT[id], sel = acts.find((x) => x.id === id);
+    const afford = sel || used + A.cost <= me.mand;
+    const tag = canEdit && afford ? 'button' : 'div';
+    h += `<${tag} class="node ${sel ? 'plan' : afford ? 'ok' : 'lock'}" ${tag === 'button' ? `data-act="w-act" data-id="${id}"` : ''}><span class="cost">${A.cost} M</span><b>${esc(A.name)}</b><div class="small">${esc(A.txt)}</div>${sel ? '<div class="small faint">eingeplant – tippen zum Entfernen</div>' : !afford ? '<div class="small faint">zu wenige Mandate</div>' : ''}</${tag}>`;
     if (sel && A.needs) {
       const opts = A.needs === 'region' ? RKEYS.map((R) => [R, REGIONS[R].name + (v.w.reg[R] ? ' ' + '§'.repeat(v.w.reg[R]) : '')]) : v.labs.map((l) => [l, rn(l)]);
-      h += `<div class="row" style="margin:-4px 0 12px 18px">${opts.map(([k, label]) => `<button class="btn-small ${a.arg === k ? 'btn-primary' : ''}" ${canEdit ? `data-act="w-arg" data-arg="${k}"` : 'disabled'}>${esc(label)}</button>`).join('')}</div>`;
+      h += `<div class="row" style="margin:-4px 0 8px 18px">${opts.map(([k, label]) => `<button class="btn-small ${sel.arg === k ? 'btn-primary' : ''}" ${canEdit ? `data-act="w-arg" data-id="${id}" data-arg="${k}"` : 'disabled'}>${esc(label)}</button>`).join('')}</div>`;
     }
+    if (sel && A.tpl) h += `<div class="row" style="margin:0 0 12px 18px">${Object.keys(WRUMORS).map((k) => `<button class="btn-small ${sel.tpl === k ? 'btn-primary' : ''}" ${canEdit ? `data-act="w-tpl" data-id="${id}" data-tpl="${k}"` : 'disabled'}>„… ${esc(WRUMORS[k])}“</button>`).join('')}</div>`;
   });
   if (v.w.audits.length) h += `<div class="card small" style="margin-top:8px"><b>Bisherige Audits:</b><br>${v.w.audits.map((x) => year(x.r) + ': ' + rn(x.lab) + ' – Fähigkeit ' + x.cap + ', Sicherheit ' + x.safe).join('<br>')}</div>`;
   return h + '</div>';
@@ -1551,10 +2061,16 @@ function wClientAction(el, ui, send, rerender, v) {
   if (act === 'w-tree') { ui.tree = el.dataset.tree; rerender(); return true; }
   if (!me) return false;
   if (me.role === 'aufsicht') {
-    const a = Object.assign({}, me.aplan);
-    if (act === 'w-act') { if (a.id !== el.dataset.id) { a.id = el.dataset.id; a.arg = null; } a.ready = false; send({ t: 'waction', a }); return true; }
-    if (act === 'w-arg') { a.arg = el.dataset.arg; a.ready = false; send({ t: 'waction', a }); return true; }
-    if (act === 'w-ready') { if (!a.id) { toast('Bitte zuerst eine Maßnahme wählen.'); return true; } if (WACT[a.id].needs && !a.arg) { toast('Bitte noch ' + (WACT[a.id].needs === 'region' ? 'eine Region' : 'ein Labor') + ' wählen.'); return true; } a.ready = !a.ready; send({ t: 'waction', a }); return true; }
+    const acts = me.aplan.acts.map((x) => Object.assign({}, x));
+    const id = el.dataset.id;
+    if (act === 'w-act') { const i = acts.findIndex((x) => x.id === id); if (i >= 0) acts.splice(i, 1); else acts.push({ id, arg: null, tpl: null }); send({ t: 'waction', a: { acts, ready: false } }); return true; }
+    if (act === 'w-arg') { const x = acts.find((y) => y.id === id); if (x) x.arg = el.dataset.arg; send({ t: 'waction', a: { acts, ready: false } }); return true; }
+    if (act === 'w-tpl') { const x = acts.find((y) => y.id === id); if (x) x.tpl = el.dataset.tpl; send({ t: 'waction', a: { acts, ready: false } }); return true; }
+    if (act === 'w-ready') {
+      const miss = acts.find((x) => (WACT[x.id].needs && !x.arg) || (WACT[x.id].tpl && !x.tpl));
+      if (miss) { toast('Bei „' + WACT[miss.id].name + '“ fehlt noch eine Auswahl.'); return true; }
+      send({ t: 'waction', a: { acts, ready: !me.aplan.ready } }); return true;
+    }
     return false;
   }
   const p = { target: me.plan.target, buys: me.plan.buys.slice(), card: me.plan.card, ready: false };
@@ -1616,7 +2132,8 @@ function hostLobby() {
     `<div class="card join"><div class="qr">${fileProto ? '' : qrSvg(url)}</div>
       <div class="stack"><div class="kicker">Beitreten mit dem Raumcode</div><div class="code">${esc(S.code)}</div>
       <div class="url">${fileProto ? 'Hinweis: Die Seite ist als Datei geöffnet. Damit Teams beitreten können, die Seite über GitHub Pages (https) aufrufen.' : esc(url)}</div>
-      <p class="muted">Jedes Team öffnet die Seite auf einem Gerät, wählt „Beitreten“, gibt den Code ein und wählt seine Rolle. Es werden keine Namen benötigt.${local ? ' <b>Testmodus:</b> nur Tabs in diesem Browser können beitreten.' : ''}</p></div></div>`}
+      <p class="muted">Jedes Team öffnet die Seite auf einem Gerät, wählt „Beitreten“, gibt den Code ein und wählt seine Rolle. Es werden keine Namen benötigt.${local ? ' <b>Testmodus:</b> nur Tabs in diesem Browser können beitreten.' : ''}</p>
+      <p class="small muted">Verbindungswege: ${esc(netInfo || 'werden aufgebaut …')}</p></div></div>`}
     <div class="roles">${tiles}</div>
     ${manual}
     <div class="row"><button class="btn-primary" data-act="start" style="font-size:1.2em;padding:.9em 1.6em">Spiel starten – Jahr ${year(1)}</button>
@@ -1648,16 +2165,16 @@ function hostGame() {
     <div class="hstatus">${hostStatus ? esc(hostStatus) : ''}</div>
     <div class="hmain"><section class="stage">${end ? hostEnd() : hostStage()}</section>
       <aside class="side">${S.phase === 'tower' || end ? '' : `<div class="card towerbox"><h3>Der Turm</h3>${towerHTML(false)}</div>`}
-        ${contractsBoard()}${newsBoard()}</aside></div>
-    <div class="hfoot">${teamDots()}<span class="grow"></span>${hostButtons()}</div>
+        ${aufsichtBoard()}${contractsBoard()}${newsBoard()}</aside></div>
+    <div class="hfoot">${teamDots()}<span class="small faint">${esc(netInfo)}</span><span class="grow"></span>${hostButtons()}</div>
   </div>`;
 }
 function contractsBoard() {
   const list = S.contracts.filter((c) => !['verfallen'].includes(c.status)).slice(-8).reverse();
   return `<div class="card board"><h3>Verträge</h3>${list.length ? list.map((c) => {
     const st = { aktiv: '<span class="tag ok">in Kraft</span>', offen: '<span class="tag warn">wartet auf Unterschriften</span>', abstimmung: '<span class="tag warn">Abstimmung läuft</span>', abgelehnt: '<span class="tag">abgelehnt</span>', gekuendigt: '<span class="tag">gekündigt</span>', abgelaufen: '<span class="tag">abgelaufen</span>' }[c.status] || '';
-    const sigs = !c.vote && c.status === 'offen' ? ' · unterschrieben: ' + c.partners.filter((p) => c.sig[p] === true).map(rs).join(', ') : c.vote && c.status === 'abstimmung' ? ' · Stimmen: ' + Object.keys(c.votes).length + '/' + activeLabs().length : '';
-    return `<div class="contract ${c.status}"><span class="who">Nr. ${c.id}</span> ${st}<br>${esc(contractText(c))}<span class="faint small">${esc(sigs)}</span></div>`;
+    const sigs = !c.vote && c.status === 'offen' ? sigLine(c) : c.vote && c.status === 'abstimmung' ? 'Stimmen: ' + Object.keys(c.votes).length + '/' + activeLabs().length : '';
+    return `<div class="contract ${c.status}"><span class="who">Nr. ${c.id}</span> ${st}${c.control ? ' <span class="tag ok">überwacht</span>' : ''}<br>${esc(contractText(c))}${sigs ? `<div class="faint small">${esc(sigs)}</div>` : ''}</div>`;
   }).join('') : '<p class="muted small">Noch keine Verträge.</p>'}</div>`;
 }
 function newsBoard() {
@@ -1677,7 +2194,7 @@ function hostStage() {
   switch (S.phase) {
     case 'event': return eventCard(ev, r) + (S.rights.spy ? '<p class="muted" style="margin-top:14px">Spionage: Ein Labor wurde geheim ausgelost.</p>' : '') + (S.e4.length ? '<p class="muted" style="margin-top:14px">Investoren: Das Labor mit dem niedrigsten Punktestand wurde geheim informiert.</p>' : '');
     case 'negotiation': return `<div class="card stack"><div class="kicker">Jahr ${year(r)} · Verhandlung</div><div class="huge">Verhandelt!</div>
-      <p style="font-size:1.25em">Sprecht miteinander. Verträge schlagt ihr auf euren Geräten vor und unterschreibt sie dort. Nur unterschriebene Verträge gelten.</p>${timerHTML()}
+      <p style="font-size:1.25em">Sprecht miteinander. Verträge schlagt ihr auf euren Geräten vor und unterschreibt sie dort. Verträge mit Kontrollklausel gelten erst, wenn auch die Weltaufsicht gegengezeichnet hat.</p>${timerHTML()}
       ${S.rights.vote ? '<p class="effect">Massenentlassungen: Die Weltaufsicht darf einen Vertrag zur Abstimmung für alle stellen.</p>' : ''}</div>`;
     case 'decision': {
       const labs = activeLabs(), D = S.dec[r] || {}; const n = labs.filter((l) => D[l]).length;
@@ -1689,11 +2206,11 @@ function hostStage() {
     }
     case 'control': {
       const c = S.ctrl, hostDoes = !aufsichtActive();
-      const targets = activeLabs().filter((l) => !c.done.includes(l) && ((c.regular > 0 && c.eligible.includes(l)) || c.any > 0));
+      const targets = activeLabs().filter((l) => !c.done.includes(l) && ((c.hostRegular > 0 && c.eligible.includes(l)) || c.free > 0));
       return `<div class="card stack"><div class="kicker">Jahr ${year(r)} · Kontrolle</div><div class="huge">Die Weltaufsicht kontrolliert.</div>
-        <p style="font-size:1.2em">${c.eligible.length ? 'Kontrollierbar wegen Vertrag mit Kontrollklausel: ' + c.eligible.map(rn).join(', ') + '.' : ''} ${c.any ? 'Anonymer Hinweis: Ein beliebiges Labor darf zusätzlich kontrolliert werden.' : ''}</p>
-        ${c.done.length ? '<p>Bereits kontrolliert: ' + c.done.map(rn).join(', ') + '</p>' : ''}
-        ${c.finished ? '<p class="effect">Alle Kontrollen sind durchgeführt.</p>' : hostDoes ? `<div class="stack"><p class="muted">Es gibt kein Weltaufsicht-Team – die Spielleitung kontrolliert. Achtung: Das Ergebnis erscheint auf dem Beamer.</p><div class="row">${targets.map((l) => `<button data-act="inspect" data-target="${l}">${esc(rn(l))} kontrollieren</button>`).join('')}</div></div>` : '<p class="muted">Die Weltaufsicht wählt auf ihrem Gerät, wen sie kontrolliert. Das Ergebnis erfährt nur sie – ein aufgedeckter Vertragsbruch wird öffentlich.</p>'}</div>`;
+        <p style="font-size:1.2em">${c.eligible.length ? 'Unter Aufsicht (Bremspflicht in diesem Jahr): ' + c.eligible.map(rn).join(', ') + '.' : 'In diesem Jahr steht kein Labor unter Aufsicht.'}${c.free ? ' Anonymer Hinweis: eine Kontrolle ist frei.' : ''}</p>
+        <p>${c.done.length ? 'Kontrolliert: <b>' + c.done.map(rn).join(', ') + '</b>' : 'Noch niemand kontrolliert.'}</p>
+        ${hostDes(hostDoes, targets)}</div>`;
     }
     case 'reveal': {
       const R = S.reveal;
@@ -1708,6 +2225,7 @@ function hostStage() {
       return `<div class="card" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end">
         <div class="stack"><div class="kicker">Jahr ${year(r)} · Der Turm</div>
           <div class="huge">${T.toPull ? 'Noch ' + blk(T.toPull) + ' ziehen' : 'Der Turm steht.'}</div>
+          ${T.roundTotal ? `<p style="font-size:1.15em;margin:0">${T.roundTotal - T.toPull} von ${blk(T.roundTotal)} gezogen${T.shield ? ' · Turm gestützt: ' + T.shield + ' sichere Blöcke' : ''}</p>` : ''}
           ${digital ? (T.toPull ? `<p style="font-size:1.2em">${hostPull ? 'Die Spielleitung zieht die Blöcke.' : 'Die Turmwache (Weltaufsicht) zieht die Blöcke auf ihrem Gerät.'}</p>
             <button class="${hostPull ? 'btn-primary' : 'btn-ghost'}" data-act="pull" style="font-size:1.3em;padding:1em 1.6em">Block ziehen${hostPull ? '' : ' (statt Turmwache)'}</button>` : `<p style="font-size:1.2em">${S.round >= ROUNDS ? 'Das letzte Jahr ist vorbei.' : 'Weiter ins Jahr ' + year(r + 1) + '.'}</p>`)
             : (T.toPull ? `<p style="font-size:1.3em">Zieht jetzt <b>${blk(T.toPull)}</b> aus dem echten Turm.</p><div class="row"><button class="btn-brake" data-act="real-ok">Alle gezogen – der Turm steht</button><button class="btn-accel" data-act="real-fall">Der Turm ist eingestürzt!</button></div>` : '<p style="font-size:1.2em">Der echte Turm hält – vorerst.</p>')}
@@ -1715,6 +2233,11 @@ function hostStage() {
     }
     default: return '';
   }
+}
+function hostDes(hostDoes, targets) {
+  if (!hostDoes) return `<p class="muted">Die Weltaufsicht wählt auf ihrem Gerät, wen sie kontrolliert (Vertragspartner: 1 Mandat, andere Labore: 2 Mandate). Das Ergebnis erfährt nur sie. Einen Vertragsbruch kann sie veröffentlichen – oder verschweigen.</p><p class="small muted">Verfügbare Mandate: ${S.mand || 0}</p>`;
+  if (!targets.length) return '<p class="effect">Alle möglichen Kontrollen sind durchgeführt.</p>';
+  return `<div class="stack"><p class="muted">Es gibt kein Weltaufsicht-Team – die Spielleitung kontrolliert. Ein Vertragsbruch erscheint sofort auf dem Beamer.</p><div class="row">${targets.map((l) => `<button data-act="inspect" data-target="${l}">${esc(rn(l))} kontrollieren</button>`).join('')}</div></div>`;
 }
 function hostButtons() {
   const r = S.round;
@@ -1725,7 +2248,7 @@ function hostButtons() {
     case 'event': return term + (curEvent() === 'E8' ? b('to-decision', 'Keine Verhandlung – zur Entscheidung') : b('to-negotiation', 'Verhandlung starten'));
     case 'negotiation': return term + plus + b('to-decision', 'Entscheidungsphase starten');
     case 'decision': return term + plus + b('close-decision', 'Entscheidungen schließen');
-    case 'control': return term + b('to-reveal', S.ctrl && S.ctrl.finished ? 'Zur Auflösung' : 'Kontrolle überspringen – zur Auflösung', S.ctrl && S.ctrl.finished ? 'btn-primary' : 'btn-ghost');
+    case 'control': return term + b('to-reveal', 'Kontrolle beenden – zur Auflösung');
     case 'reveal': return term + b('to-tower', S.reveal.blocks ? 'Zum Turm' : 'Weiter');
     case 'tower': {
       if (S.cfg.events === 'manuell' && !S.tower.toPull && r < ROUNDS) return term + eventPickerInline(r + 1) + b('next', 'Weiter ins Jahr ' + year(r + 1), 'btn-primary', !S.events[r]);
@@ -1774,7 +2297,8 @@ function hostEnd() {
        <p style="font-size:1.2em">${R.winners.length ? 'Gewonnen ' + (R.winners.length > 1 ? 'haben: ' : 'hat: ') + R.winners.map(rn).join(' und ') : ''}${S.cfg.aufsicht ? ' · Weltaufsicht: ' + (R.aufsichtWin ? 'gewonnen – ein Vertrag mit Kontrollklausel gilt.' : 'nicht gewonnen – kein Vertrag mit Kontrollklausel in Kraft.') : ''}</p>
        <div class="podium">${sorted.map((l) => `<div class="pl ${R.winners.includes(l) ? 'win' : ''}"><div class="kicker" style="color:${ROLES[l].c}">${esc(ROLES[l].name)}</div><div class="pts">${R.final[l].total}</div><div class="small muted">${R.final[l].base} Punkte · ${goalLine(l)}</div></div>`).join('')}</div></div>`;
   return head + `<div class="card stack" style="margin-top:18px"><h3 class="kicker">Was wirklich geschah</h3>${protoTable(R)}
-    <p class="small muted">B = gebremst · V = beschleunigt · Z = Zulassung (✓ bestanden). „erwischt“ = Vertragsbruch bei Kontrolle aufgedeckt, „unentdeckt“ = Vertragsbruch ohne Kontrolle. Gezogene Blöcke: ${R.pulled}.${S.cfg.tower === 'digital' ? ' Einsturzwahrscheinlichkeit beim letzten gezogenen Block: ' + Math.round(R.hazard * 100) + ' %.' : ''}</p></div>
+    <p class="small muted">B = gebremst · V = beschleunigt · Z = Zulassung (✓ bestanden). „erwischt“ = Vertragsbruch aufgedeckt und veröffentlicht, „entdeckt, verschwiegen“ = die Weltaufsicht wusste davon und schwieg, „unentdeckt“ = Vertragsbruch ohne Kontrolle. Gezogene Blöcke: ${R.pulled}.${S.cfg.tower === 'digital' ? ' Einsturzwahrscheinlichkeit beim letzten gezogenen Block: ' + Math.round(R.hazard * 100) + ' %.' : ''}</p></div>
+    ${aufsichtReview()}
     <div class="card stack" style="margin-top:18px"><h3 class="kicker">Zur Auswertung</h3><ol style="font-size:1.15em;margin:0;padding-left:1.3em">${DEBRIEF.map((q) => `<li style="margin:.4em 0">${esc(q)}</li>`).join('')}</ol></div>`;
 }
 function protoTable(R) {
@@ -1783,7 +2307,7 @@ function protoTable(R) {
     R.proto.map((row) => `<tr><td><b style="color:${ROLES[row.lab].c}">${esc(ROLES[row.lab].name)}</b></td>` + row.cells.map((c) => {
       if (!c) return '<td>–</td>';
       const lab = c.c === 'Z' ? 'Z' + (c.ok ? ' ✓' : '') : c.c;
-      const flag = c.breach ? `<span class="flag ${c.caught ? 'caught' : 'hidden'}">${c.caught ? 'erwischt' : 'unentdeckt'}</span>` : c.duty ? '<span class="flag faint">Bremspflicht</span>' : '';
+      const flag = c.breach ? `<span class="flag ${c.caught ? 'caught' : 'hidden'}">${c.caught ? 'erwischt' : c.held ? 'entdeckt, verschwiegen' : 'unentdeckt'}</span>` : c.duty ? '<span class="flag faint">Bremspflicht</span>' : '';
       return `<td><span class="ch ${c.c}">${lab}</span>${c.auto ? '<span class="flag faint">automatisch</span>' : ''}${flag}</td>`;
     }).join('') + '</tr>').join('') + '</tbody></table></div>';
 }
@@ -1839,7 +2363,7 @@ function hostClick(e) {
     case 'inspect': { const err = inspect(el.dataset.target, 'host'); if (err) toast(err); break; }
     case 'to-reveal': enterReveal(); break;
     case 'to-tower': if (S.reveal.blocks) enterTower(); else { S.phase = 'tower'; commit(); } break;
-    case 'pull': { const err = pullBlock(); if (err) toast(err); break; }
+    case 'pull': { const err = pullBlock(S.tower.pulled); if (err) toast(err); break; }
     case 'real-ok': realTower(true); break;
     case 'real-fall': if (confirm('Ist der Turm wirklich eingestürzt?')) realTower(false); break;
     case 'next': nextRound(); break;
@@ -1886,11 +2410,12 @@ function tickTimers() {
 
 // ======================= Ansicht: Team =======================
 let C = null; // Zustand des Team-Geräts
-function newClientUI() { return { draft: { partners: [], from: null, to: null, control: true, approval: false, vote: false }, showRole: false, showForm: false }; }
+function newClientUI() { return { draft: { partners: [], from: null, to: null, control: true, penalty: 5, approval: false, vote: false }, showRole: false, showForm: false }; }
 function teamHTML(v, ui) {
   if (v.game === 'welt') return wTeamHTML(v, ui);
   const me = v.me, role = me ? me.role : null;
   if (!role) return roleSelectHTML(v);
+  if (role === 'aufsicht') return aufsichtTurmHTML(v, ui);
   const R = ROLES[role], isLab = role !== 'aufsicht';
   const yr = v.round ? 'Jahr ' + year(v.round) + ' · Runde ' + Math.min(v.round, v.rounds) + '/' + v.rounds : 'Warten auf den Start';
   let h = `<div class="tbar" style="--c:${R.c}"><div><div class="kicker">${esc(R.kicker)}</div><div class="nm" style="color:${R.c}">${esc(R.name)}</div><div class="small muted">${esc(yr)}</div></div>
@@ -1921,7 +2446,8 @@ function teamPhase(v, ui) {
       if (!isLab) return `<div class="card stack"><div class="kicker">Entscheidung</div>${timer}<p>Die Labore entscheiden geheim. Beobachtet, wer zögert – und wer schnell ist.</p><p class="muted">${v.decided} von ${v.labs.length} Laboren haben entschieden.</p></div>`;
       const sel = me.choice;
       return `<div class="card stack"><div class="kicker">Geheime Entscheidung · Jahr ${year(v.round)}</div>${timer}
-        ${me.duty ? '<p class="effect" style="font-size:1em">Ihr habt einen Bremsvertrag für dieses Jahr. Wer beschleunigt, bricht ihn – bei einer Kontrolle kostet das 5 Punkte.</p>' : ''}
+        ${me.duty ? '<p class="effect" style="font-size:1em">Ihr habt einen Bremsvertrag für dieses Jahr. Wer beschleunigt, bricht ihn – deckt die Weltaufsicht das auf, kostet es die vereinbarte Strafe.</p>' : ''}
+        ${me.iv && (me.iv.praemie || me.iv.zoll || me.iv.moratorium) ? `<div class="row">${me.iv.praemie ? '<span class="tag ok">Bremsprämie: +2, wenn ihr bremst</span>' : ''}${me.iv.zoll ? '<span class="tag warn">Strafzoll: −2, wenn ihr beschleunigt</span>' : ''}${me.iv.moratorium ? '<span class="tag warn">Notfall-Moratorium: Beschleunigen kostet 1 Punkt und einen Block extra</span>' : ''}</div>` : ''}
         <div class="choice"><button class="btn-brake ${sel === 'B' ? 'sel' : ''}" data-act="decide" data-c="B">BREMSEN<small>+1 Punkt · kein Block</small></button>
         <button class="btn-accel ${sel === 'V' ? 'sel' : ''}" data-act="decide" data-c="V">BESCHLEUNIGEN<small>+${v.accelPts} Punkte · ein Block</small></button>
         ${me.canZ ? `<button class="z ${sel === 'Z' ? 'sel' : ''}" data-act="decide" data-c="Z">ZULASSUNG BEANTRAGEN<small>öffentlich · Würfel 3–6: +2 ohne Block · 1–2: zählt als Bremsen</small></button>` : ''}</div>
@@ -1965,27 +2491,17 @@ function contractsHTML(v, ui) {
     else if (!c.vote && c.status === 'offen' && mine && c.sig[role] === true) act = '<div class="small muted" style="margin-top:6px">Ihr habt unterschrieben.</div>';
     if (c.vote && c.status === 'abstimmung' && isLab) act = c.myVote == null ? `<div class="row" style="margin-top:8px"><button class="btn-brake btn-small" data-act="vote" data-id="${c.id}" data-ok="1">Dafür</button><button class="btn-small btn-danger" data-act="vote" data-id="${c.id}" data-ok="0">Dagegen</button></div>` : `<div class="small muted" style="margin-top:6px">Ihr habt ${c.myVote ? 'dafür' : 'dagegen'} gestimmt.</div>`;
     if (c.status === 'aktiv' && mine && v.cancelOpen) act = `<div style="margin-top:8px"><button class="btn-small btn-ghost" data-act="cancel" data-id="${c.id}">Vertrag öffentlich kündigen</button></div>`;
-    h += `<div class="contract ${c.status}"><span class="who">Nr. ${c.id}</span> ${st}${mine ? ' <span class="tag">ihr seid Partner</span>' : ''}<br>${esc(c.text)}${act}</div>`;
+    h += `<div class="contract ${c.status}"><span class="who">Nr. ${c.id}</span> ${st}${mine ? ' <span class="tag">ihr seid Partner</span>' : ''}${c.control ? ' <span class="tag ok">überwacht</span>' : ''}<br>${esc(c.text)}${c.status === 'offen' && !c.vote ? `<div class="small muted">${esc(sigLine(c))}</div>` : ''}${act}</div>`;
   });
   if (!list.length) h += '<p class="muted small">Noch keine Verträge.</p>';
-  if (v.negOpen) {
-    const d = ui.draft; const labs = v.labs.filter((l) => l !== role);
-    const opts = (sel) => Array.from({ length: v.rounds - v.round + 1 }, (_, i) => v.round + i).map((r) => `<option value="${r}" ${sel === r ? 'selected' : ''}>${year(r)}</option>`).join('');
-    const from = d.from || v.round, to = d.to || Math.min(v.rounds, v.round + 1);
-    h += ui.showForm ? `<div class="card form stack" style="margin-top:10px"><h3>Neuer Vertragsvorschlag</h3>
-      ${me.canVote ? `<label class="chk"><input type="checkbox" data-draft="vote" ${d.vote ? 'checked' : ''}> Zur Abstimmung für alle Labore stellen (Massenentlassungen)</label>` : ''}
-      ${d.vote && me.canVote ? '<p class="muted small">Bei Mehrheit gilt der Vertrag für alle Labore.</p>' : `<div><div class="small muted">${isLab ? 'Mit wem? (ihr seid automatisch dabei)' : 'Welche Labore sollen bremsen?'}</div><div class="row">${labs.map((l) => `<label class="chk"><input type="checkbox" data-draft="partner" value="${l}" ${d.partners.includes(l) ? 'checked' : ''}> ${esc(rs(l))}</label>`).join('')}</div></div>`}
-      <div class="row"><span>Bremsen von</span><select data-draft="from">${opts(from)}</select><span>bis</span><select data-draft="to">${opts(to)}</select></div>
-      <label class="chk"><input type="checkbox" data-draft="control" ${d.control ? 'checked' : ''}> Kontrolle durch die Weltaufsicht (Vertragsbruch: −5)</label>
-      <label class="chk"><input type="checkbox" data-draft="approval" ${d.approval ? 'checked' : ''}> Zulassungsprüfung erlauben (Würfel)</label>
-      <div class="row"><button class="btn-primary" data-act="propose">Vorschlagen</button><button class="btn-ghost" data-act="form-close">Abbrechen</button></div></div>`
-      : `<button class="btn-primary" data-act="form-open" style="width:100%;margin-top:6px">+ Vertrag vorschlagen</button>`;
-  }
-  return h + '</div>';
+  h += '</div>';
+  if (v.negOpen) h += contractForm(v, ui, false);
+  return h;
 }
 // gemeinsame Klicklogik für Team-Gerät und Team-Terminal
 function clientAction(e, el, ui, send, rerender, v) {
   const act = el.dataset.act;
+  if (act.startsWith('a-')) { aufsichtClientAction(el, ui, send, rerender, v); return; }
   if (act.startsWith('w-')) { wClientAction(el, ui, send, rerender, v); return; }
   switch (act) {
     case 'decide': send({ t: 'decide', c: el.dataset.c }); break;
@@ -1994,12 +2510,16 @@ function clientAction(e, el, ui, send, rerender, v) {
     case 'cancel': if (confirm('Vertrag wirklich öffentlich kündigen?')) send({ t: 'cancel', id: Number(el.dataset.id) }); break;
     case 'inspect': send({ t: 'inspect', target: el.dataset.target }); break;
     case 'spy': send({ t: 'spy', target: el.dataset.target }); break;
-    case 'pull': send({ t: 'pull' }); break;
+    case 'pull': {
+      const n = v && v.tower ? v.tower.pulled : null;
+      if (ui.pullPending && n != null && n <= ui.pullPending.n && Date.now() - ui.pullPending.t < 3000) break;
+      ui.pullPending = { n, t: Date.now() }; send({ t: 'pull', n }); rerender(); setTimeout(rerender, 3100); break;
+    }
     case 'form-open': ui.showForm = true; rerender(); break;
     case 'form-close': ui.showForm = false; rerender(); break;
     case 'propose': {
       const d = ui.draft;
-      send({ t: 'propose', partners: d.partners, from: d.from || v.round, to: d.to || Math.min(v.rounds, v.round + 1), control: d.control, approval: d.approval, vote: d.vote });
+      send({ t: 'propose', partners: d.partners, from: d.from || v.round, to: d.to || Math.min(v.rounds, v.round + 1), control: d.control, penalty: d.penalty || 5, approval: d.approval, vote: d.vote });
       ui.showForm = false; ui.draft = newClientUI().draft; rerender(); break;
     }
     default: break;
@@ -2009,6 +2529,7 @@ function draftChange(e, ui) {
   const el = e.target.closest('[data-draft]'); if (!el) return;
   const d = ui.draft, k = el.dataset.draft;
   if (k === 'partner') { d.partners = d.partners.filter((x) => x !== el.value); if (el.checked) d.partners.push(el.value); }
+  else if (k === 'penalty') d.penalty = Number(el.value);
   else if (k === 'from' || k === 'to') { d[k] = Number(el.value); if (d.to && d.from && d.to < d.from) { if (k === 'from') d.to = d.from; else d.from = d.to; } }
   else d[k] = el.checked;
 }
@@ -2018,7 +2539,7 @@ function startClient(code, local) {
   code = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
   teamStore = local ? makeStore('session') : store;
   const saved = teamStore.get('p2032-team-' + code) || {};
-  C = { code, local, view: null, status: 'Verbinde mit Raum ' + code + ' …', role: saved.role || null, token: saved.token || null, ui: newClientUI(), lastMsg: Date.now(), timerEnd: null };
+  C = { code, local, view: null, status: '', role: saved.role || null, token: saved.token || null, ui: newClientUI(), lastMsg: Date.now(), timerEnd: null, started: Date.now() };
   C.net = new ClientNet(code, local, {
     open: () => { C.status = ''; C.lastMsg = Date.now(); if (C.role && C.token) C.net.send({ t: 'join', role: C.role, token: C.token }); else C.net.send({ t: 'hello' }); renderClient(); },
     msg: (m) => onClientMsg(m),
@@ -2028,8 +2549,10 @@ function startClient(code, local) {
   renderClient();
   setInterval(() => {
     if (!C.net) return;
+    if (C.local) { C.net.send({ t: 'ping' }); return; }
+    if (!C.net.active) { if (!C.view) renderClient(); return; } // noch im Aufbau: nicht abbrechen
     C.net.send({ t: 'ping' });
-    if (!C.local && Date.now() - C.lastMsg > 16000) { C.status = 'Keine Antwort von der Spielleitung – verbinde neu …'; C.lastMsg = Date.now(); renderClient(); try { if (C.net.conn) C.net.conn.close(); } catch (e) {} C.net.connect(); }
+    if (Date.now() - C.lastMsg > 16000) { C.status = 'Keine Antwort von der Spielleitung – verbinde neu …'; C.lastMsg = Date.now(); renderClient(); C.net.reset(); }
   }, 5000);
 }
 function onClientMsg(m) {
@@ -2043,6 +2566,10 @@ function onClientMsg(m) {
     C.view = m; C.status = '';
     C.timerEnd = m.remain != null ? Date.now() + m.remain : null;
     if (m.me) { C.role = m.me.role; }
+    else if (C.role && C.token && !C.rejoin) {
+      // Spielleitung kennt uns (noch) nicht – z. B. nach einem Neustart des Beamer-Rechners: Rolle zurückholen
+      C.rejoin = true; C.net.send({ t: 'join', role: C.role, token: C.token }); setTimeout(() => { C.rejoin = false; }, 3000);
+    }
     if (prev && prev.phase !== m.phase && navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
     renderClient();
   }
@@ -2053,7 +2580,12 @@ function renderClient() {
   const y = window.scrollY;
   let h = '<div class="team">';
   if (C.status) h += `<div class="card" style="border-color:var(--warn);margin-bottom:12px">${esc(C.status)}</div>`;
-  if (!C.view) h += `<div class="card cover"><div class="stack"><div class="kicker">Raum ${esc(C.code)}</div><h2>Verbinde …</h2><p class="muted">Die Spielleitung muss den Raum geöffnet haben.</p><button class="btn-ghost btn-small" data-act="leave">Anderen Code eingeben</button></div></div>`;
+  if (!C.view) {
+    const slow = Date.now() - C.started > 12000;
+    h += `<div class="card cover"><div class="stack"><div class="kicker">Raum ${esc(C.code)}</div><h2>Verbinde …</h2><p class="muted">Direktverbindung und Relais werden parallel versucht – der schnellere Weg gewinnt.</p>
+      ${slow ? '<div class="effect" style="font-size:.95em;text-align:left">Das dauert ungewöhnlich lange. Prüft: Ist der Raum auf dem Beamer geöffnet und der Code richtig? Seid ihr im selben Netz wie die Spielleitung? Auf der Startseite gibt es einen Verbindungstest.</div>' : ''}
+      <button class="btn-ghost btn-small" data-act="leave">Anderen Code eingeben</button></div></div>`;
+  }
   else h += teamHTML(C.view, C.ui);
   h += '</div>';
   root.innerHTML = h;
@@ -2082,9 +2614,10 @@ function landing() {
       <button class="bigchoice" data-act="joinform" style="background:linear-gradient(180deg,#2c3c66,#1d2946)">Wir sind ein Team<small>Mit dem Raumcode beitreten</small></button>
     </div>
     ${resume ? `<div class="card row" style="margin-top:18px"><div class="grow">Laufendes Spiel gefunden: ${saved.game === 'welt' ? 'Die Welt' : 'Der Turm'}, Raum <b>${esc(saved.code)}</b>, Jahr ${year(saved.round)}.</div><button class="btn-primary" data-act="resume">Fortsetzen</button><button class="btn-ghost btn-small" data-act="discard">Verwerfen</button></div>` : ''}
+    <div style="margin-top:18px"><button class="btn-ghost btn-small" data-act="nettest">Verbindung in diesem Netz testen</button><div id="nettest"></div></div>
     <details class="info"><summary>Datenschutz und Technik</summary>
       <p>Es werden keine Namen oder anderen personenbezogenen Angaben erfasst; Teams wählen nur eine Rolle. Die Spieldaten werden direkt zwischen den Geräten übertragen (WebRTC, verschlüsselt) und auf keinem Server gespeichert. Das Gerät der Spielleitung hält den Spielstand im Browserspeicher, damit ein versehentliches Neuladen das Spiel nicht beendet.</p>
-      <p>Für den Verbindungsaufbau nutzt die Seite den öffentlichen Vermittlungsdienst von PeerJS (0.peerjs.com) und – falls eine direkte Verbindung nicht möglich ist – dessen Relay-Server. Dabei werden technische Verbindungsdaten wie IP-Adressen verarbeitet. Gegebenenfalls mit der oder dem Datenschutzbeauftragten der Schule abstimmen. Ohne Netz funktioniert der Ein-Geräte-Modus.</p>
+      <p>Für den Verbindungsaufbau nutzt die Seite parallel zwei Wege: den öffentlichen Vermittlungsdienst von PeerJS (0.peerjs.com) für eine Direktverbindung und öffentliche MQTT-Relais (broker.emqx.io, broker.hivemq.com, mqtt.eclipseprojects.io, test.mosquitto.org). Über die Relais laufen nur Ende-zu-Ende-verschlüsselte Spieldaten (AES-GCM, Schlüssel aus dem Raumcode); die Betreiber sehen technische Verbindungsdaten wie IP-Adressen. Gegebenenfalls mit der oder dem Datenschutzbeauftragten der Schule abstimmen. Ohne Netz funktioniert der Ein-Geräte-Modus.</p>
       <p class="faint small">Version ${VERSION} · enthält PeerJS (MIT-Lizenz, © Michelle Bu, Eric Zhang) und qrcode-generator (MIT-Lizenz, © Kazuhiko Arase).</p></details>
   </div></div>`;
 }
@@ -2148,13 +2681,12 @@ function startHost(state) {
       open: (cid) => { lastSeen.set(cid, Date.now()); sendView(cid); renderHostSoft(); },
       msg: (cid, m) => { try { hostMsg(cid, m); } catch (err) { console.error(err); } },
       close: (cid) => { connRole.delete(cid); renderHostSoft(); },
-      status: (s) => { hostStatus = s; renderHostSoft(); },
+      status: (s) => { netInfo = s; if (hnet && hnet.ok()) hostStatus = ''; renderHostSoft(); },
     });
-    hostStatus = S.cfg.mode === 'local' ? '' : 'Raum wird geöffnet …';
+    hostStatus = '';
     renderHost();
-    hnet.start().then(() => { hostStatus = ''; store.set(HOST_KEY, S); renderHost(); }).catch(() => {
-      hostStatus = 'Der Raum konnte nicht geöffnet werden. Ist der Rechner online? Notfalls „Menü → Spiel abbrechen“ und den Ein-Geräte-Modus wählen.'; renderHost();
-    });
+    hnet.start();
+    setTimeout(() => { if (hnet && !hnet.ok()) { hostStatus = 'Noch keine Verbindung ins Netz. Ist der Rechner online? Blockiert das Schulnetz externe Dienste, hilft der Verbindungstest auf der Startseite – notfalls den Ein-Geräte-Modus wählen.'; renderHostSoft(); } }, 14000);
     setInterval(() => { renderHostSoftIfDots(); }, 4000);
   }
   store.set(HOST_KEY, S);
@@ -2173,6 +2705,7 @@ function boot() {
     const act = el.dataset.act;
     if (act === 'host') hostSetup();
     else if (act === 'joinform') joinForm('');
+    else if (act === 'nettest') { el.disabled = true; connTest(document.getElementById('nettest')); setTimeout(() => { el.disabled = false; }, 12000); }
     else if (act === 'back') landing();
     else if (act === 'discard') { if (confirm('Gespeichertes Spiel verwerfen?')) { store.del(HOST_KEY); landing(); } }
     else if (act === 'resume') { const s = store.get(HOST_KEY); if (s) startHost(s); }
