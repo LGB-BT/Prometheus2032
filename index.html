@@ -309,7 +309,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 'use strict';
 
 // ======================= Konstanten =======================
-const VERSION = '1.0';
+const VERSION = '1.1';
 const ID_PREFIX = 'prometheus2032-v1-';
 const CODE_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROUNDS = 6;
@@ -366,6 +366,7 @@ const PHASES = [['event', 'Ereignis'], ['negotiation', 'Verhandlung'], ['decisio
 const DEBRIEF = [
   'Welche Entscheidung ist euch am schwersten gefallen – und warum?',
   'Wann habt ihr anderen vertraut, wann nicht? Was hätte Vertrauen geschaffen?',
+  'Wann hat sich ein Vertrag für euch gelohnt? Was braucht ein Abkommen, damit es hält – Anreize, Kontrolle, Strafen oder Vertrauen?',
   'Wer trägt die Verantwortung für den Zustand des Turms – die Labore, die Turmwache, alle?',
   'Welche Fragen, die in der Wirklichkeit entscheidend sind, hat das Spiel offengelassen?',
   'Durfte die Weltaufsicht Gerüchte streuen, abhören oder Vertragsbrüche verschweigen – heiligt der Zweck die Mittel?',
@@ -413,7 +414,7 @@ function tone(f, d, type, vol) {
 }
 function joinUrl(code, local) {
   const base = location.origin + location.pathname;
-  const keep = ['peerhost', 'peerport', 'peerpath', 'peersecure', 'relays', 'nopeer', 'norelay'].filter((k) => params.get(k)).map((k) => k + '=' + encodeURIComponent(params.get(k)));
+  const keep = ['peerhost', 'peerport', 'peerpath', 'peersecure', 'relays', 'nopeer', 'norelay', 'nosig'].filter((k) => params.get(k)).map((k) => k + '=' + encodeURIComponent(params.get(k)));
   return base + '?raum=' + code + (local ? '&lokal=1' : '') + (keep.length ? '&' + keep.join('&') : '');
 }
 function peerOptions() {
@@ -432,26 +433,75 @@ function qrSvg(text) {
 }
 
 // ======================= Netzwerk =======================
-// Zwei Wege parallel: (1) WebRTC-Direktverbindung über PeerJS, (2) Relais über öffentliche MQTT-Broker
-// per verschlüsselter WebSocket-Verbindung (AES-GCM, Schlüssel aus dem Raumcode). Der schnellere Weg gewinnt.
-const RELAYS_DEFAULT = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
-const relayList = () => (params.get('relays') ? params.get('relays').split(',').map((x) => x.trim()).filter(Boolean) : RELAYS_DEFAULT);
+// Mehrere Wege parallel: (1) WebRTC-Direktverbindung über PeerJS, (2) Relais über den PeerJS-Vermittlungsserver
+// selbst (WebSocket auf Port 443 – hilft in WLANs, die UDP/WebRTC sperren), (3) Relais über öffentliche MQTT-Broker.
+// Alle Relais-Daten sind Ende-zu-Ende-verschlüsselt (AES-GCM, Schlüssel aus dem Raumcode). Der schnellere Weg gewinnt.
+const RELAYS_DEFAULT = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://public:public@public.cloud.shiftr.io:443/', 'wss://test.mosquitto.org:8081/mqtt'];
+const SIG = 'peerjs-vermittlung';
+const sigOn = () => params.get('nosig') !== '1' && params.get('nopeer') !== '1';
+const mqttList = () => (params.get('norelay') === '1' ? [] : params.get('relays') ? params.get('relays').split(',').map((x) => x.trim()).filter(Boolean) : RELAYS_DEFAULT);
+const relayList = () => [...(sigOn() ? [SIG] : []), ...mqttList()];
 const peerOn = () => params.get('nopeer') !== '1' && typeof Peer !== 'undefined';
-const relayOn = () => params.get('norelay') !== '1' && !!(window.crypto && crypto.subtle) && typeof WebSocket !== 'undefined';
-const relayName = (u) => { try { return new URL(u).hostname; } catch (e) { return u; } };
+const relayOn = () => relayList().length > 0 && !!(window.crypto && crypto.subtle) && typeof WebSocket !== 'undefined';
+const relayName = (u) => { if (u === SIG) return 'PeerJS-Vermittlung'; try { return new URL(u).hostname; } catch (e) { return u; } };
+const relayAddr = (u) => { if (u === SIG) { const b = new URL(sigBase().replace(/^ws/, 'http')); return b.hostname + ':' + (b.port || (b.protocol === 'https:' ? 443 : 80)); } try { const x = new URL(u.replace(/^ws/, 'http')); return x.hostname + ':' + (x.port || (x.protocol === 'https:' ? 443 : 80)); } catch (e) { return u; } };
+function sigBase() {
+  const o = peerOptions(), custom = !!o.host;
+  let path = custom ? o.path || '/' : '/'; if (path[0] !== '/') path = '/' + path; if (!path.endsWith('/')) path += '/';
+  return ((custom ? o.secure : true) ? 'wss://' : 'ws://') + (custom ? o.host : '0.peerjs.com') + ':' + (custom ? o.port : 443) + path + 'peerjs?key=peerjs';
+}
+const sigHostId = (code) => ID_PREFIX + code + '-relais';
+const sigClientId = (cid) => ID_PREFIX + 'relais-' + cid;
+function b64enc(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function b64dec(str) { const b = atob(str); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+// Relais über den PeerJS-Vermittlungsserver: Der Server leitet Nachrichten an eine Peer-ID weiter.
+// Gleiche Schnittstelle wie die MQTT-Verbindung (connect/sub/pub/close, Rückrufe open/msg/close).
+class SigLink {
+  constructor(self, code, h) { this.self = self; this.code = code; this.h = h; this.ok = false; this.dead = false; }
+  connect() {
+    let ws;
+    try { ws = new WebSocket(sigBase() + '&id=' + encodeURIComponent(this.self) + '&token=' + randCode(10).toLowerCase() + '&version=1.5.5'); } catch (e) { setTimeout(() => this.fail(), 0); return; }
+    this.ws = ws;
+    this.to = setTimeout(() => { if (!this.ok) { try { ws.close(); } catch (e) {} this.fail(); } }, 9000);
+    ws.onmessage = (e) => {
+      let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (!m) return;
+      if (m.type === 'OPEN') { if (this.ok) return; this.ok = true; clearTimeout(this.to); this.hb = setInterval(() => { try { ws.send('{"type":"HEARTBEAT"}'); } catch (x) {} }, 5000); this.h.open(this); }
+      else if (m.type === 'ID-TAKEN' || m.type === 'ERROR') { try { ws.close(); } catch (x) {} this.fail(); }
+      else if (m.payload && typeof m.payload.p2032 === 'string') { let b; try { b = b64dec(m.payload.p2032); } catch (x) { return; } this.h.msg(this, '', b); }
+    };
+    ws.onclose = () => this.fail();
+    ws.onerror = () => {};
+  }
+  fail() { if (this.dead) return; this.dead = true; this.ok = false; clearTimeout(this.to); clearInterval(this.hb); this.h.close(this); }
+  sub() {}
+  pub(topic, payload) {
+    if (!this.ok) return false;
+    const dst = topic.endsWith('/h') ? sigHostId(this.code) : sigClientId(topic.split('/c/')[1]);
+    try { this.ws.send(JSON.stringify({ type: 'OFFER', dst, payload: { p2032: b64enc(payload) } })); return true; } catch (e) { return false; }
+  }
+  close() { try { this.ws.close(); } catch (e) {} this.fail(); }
+}
 const TE = new TextEncoder(), TD = new TextDecoder();
 function mqStr(str) { const b = TE.encode(str); const o = new Uint8Array(2 + b.length); o[0] = b.length >> 8; o[1] = b.length & 255; o.set(b, 2); return o; }
 function mqCat(...parts) { const n = parts.reduce((a, x) => a + x.length, 0); const o = new Uint8Array(n); let i = 0; parts.forEach((x) => { o.set(x, i); i += x.length; }); return o; }
 function mqLen(n) { const out = []; do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; out.push(d); } while (n > 0); return new Uint8Array(out); }
 // Minimaler MQTT-3.1.1-Client über WebSocket (nur QoS 0)
 class Mqtt {
-  constructor(url, h) { this.url = url; this.h = h; this.buf = new Uint8Array(0); this.pid = 1; this.ok = false; this.dead = false; }
+  constructor(url, h) {
+    this.h = h; this.buf = new Uint8Array(0); this.pid = 1; this.ok = false; this.dead = false;
+    this.url = url; this.user = null; this.pass = null;
+    try { const u = new URL(url); if (u.username) { this.user = decodeURIComponent(u.username); this.pass = decodeURIComponent(u.password || ''); u.username = ''; u.password = ''; this.url = u.toString(); } } catch (e) { /* URL bleibt */ }
+  }
   connect() {
     let ws;
     try { ws = new WebSocket(this.url, ['mqtt']); } catch (e) { setTimeout(() => this.fail(), 0); return; }
     this.ws = ws; ws.binaryType = 'arraybuffer';
     this.to = setTimeout(() => { if (!this.ok) { try { ws.close(); } catch (e) {} this.fail(); } }, 9000);
-    ws.onopen = () => { this.pkt(0x10, mqCat(mqStr('MQTT'), new Uint8Array([4, 0x02, 0, 40]), mqStr('p2032' + randCode(12)))); };
+    ws.onopen = () => {
+      const auth = this.user != null;
+      this.pkt(0x10, mqCat(mqStr('MQTT'), new Uint8Array([4, auth ? 0xC2 : 0x02, 0, 40]), mqStr('p2032' + randCode(12)), ...(auth ? [mqStr(this.user), mqStr(this.pass)] : [])));
+    };
     ws.onmessage = (e) => { if (e.data instanceof ArrayBuffer) this.data(new Uint8Array(e.data)); };
     ws.onclose = () => this.fail();
     ws.onerror = () => {};
@@ -494,19 +544,22 @@ class Relay {
   async start() { const rc = await roomCrypto(this.code); this.key = rc.key; this.topic = rc.topic; this.urls.forEach((u, i) => this.open(i)); }
   open(i) {
     if (this.closed || (this.keep != null && i !== this.keep)) return;
-    const m = new Mqtt(this.urls[i], {
+    const isSig = this.urls[i] === SIG;
+    const hs = {
       open: () => {
         this.up[i] = true; m.sub(this.role === 'host' ? this.topic + '/h' : this.topic + '/c/' + this.cid);
         if (this.h.up) this.h.up(i, true);
-        if (this.role === 'client') setTimeout(() => this.post(i, { kind: 'hello' }), 300);
+        // Die Vermittlung meldet sich etwas später, damit eine funktionierende Direktverbindung Vorrang hat.
+        if (this.role === 'client') setTimeout(() => this.post(i, { kind: 'hello' }), isSig ? 2500 : 300);
       },
       msg: (mm, topic, payload) => { this.q = this.q.then(() => unseal(this.key, payload)).then((env) => this.h.msg(i, env)).catch(() => {}); },
       close: () => {
         const was = !!this.up[i]; this.up[i] = false; if (this.m[i] === m) this.m[i] = null;
         if (this.h.up) this.h.up(i, false, was);
-        if (!this.closed && (this.keep == null || this.keep === i)) setTimeout(() => this.open(i), was ? 2000 : 15000);
+        if (!this.closed && (this.keep == null || this.keep === i)) setTimeout(() => this.open(i), was ? 2000 : isSig ? 6000 : 15000);
       },
-    });
+    };
+    const m = isSig ? new SigLink(this.role === 'host' ? sigHostId(this.code) : sigClientId(this.cid), this.code, hs) : new Mqtt(this.urls[i], hs);
     this.m[i] = m; m.connect();
   }
   post(i, env, to) {
@@ -583,7 +636,15 @@ class HostNet {
     if (this.local) return;
     const parts = [];
     if (peerOn()) parts.push('Direktverbindung ' + ({ ok: '✓', verbinde: '…', fehler: '✗' }[this.peerState] || '…'));
-    if (relayOn()) parts.push(this.relayErr ? 'Relais ✗' : 'Relais ' + (this.relay ? this.relay.count() : 0) + '/' + relayList().length + (this.relay && this.relay.count() ? ' ✓' : ''));
+    if (relayOn()) {
+      const L = relayList(), up = (i) => !!(this.relay && this.relay.up[i]);
+      if (this.relayErr) parts.push('Relais ✗');
+      else {
+        if (L[0] === SIG) parts.push('Vermittlungs-Relais ' + (up(0) ? '✓' : '…'));
+        const mq = L.map((u, i) => i).filter((i) => L[i] !== SIG);
+        if (mq.length) { const n = mq.filter(up).length; parts.push('MQTT-Relais ' + n + '/' + mq.length + (n ? ' ✓' : '')); }
+      }
+    }
     this.h.status(parts.join(' · ') || 'keine Verbindungsart aktiv');
   }
   send(id, data) {
@@ -661,24 +722,60 @@ class ClientNet {
   }
 }
 
-// Verbindungstest für die Startseite
-async function connTest(out) {
-  const row = (label, st) => `<div class="row" style="margin:4px 0"><span class="grow">${esc(label)}</span><b style="color:${st === true ? 'var(--ok)' : st === false ? 'var(--accel)' : 'var(--muted)'}">${st === true ? 'erreichbar' : st === false ? 'nicht erreichbar' : 'prüfe …'}</b></div>`;
-  const res = { peer: null, relays: relayList().map(() => null) };
+// Verbindungstest für die Startseite und den Beitrittsbildschirm
+function stunTest() {
+  return new Promise((resolve) => {
+    let pc, done = false;
+    const fin = (v) => { if (done) return; done = true; try { pc.close(); } catch (e) {} resolve(v); };
+    try { pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }); } catch (e) { resolve(false); return; }
+    pc.onicecandidate = (e) => { if (e.candidate && / typ srflx /.test(e.candidate.candidate)) fin(true); else if (!e.candidate) fin(false); };
+    try { pc.createDataChannel('test'); pc.createOffer().then((o) => pc.setLocalDescription(o)).catch(() => fin(false)); } catch (e) { fin(false); }
+    setTimeout(() => fin(false), 7000);
+  });
+}
+function itInfo() {
+  const L = relayList();
+  return ['Prometheus 2032 – benötigte Verbindungen (nur ausgehend, verschlüsselt):', '',
+    'Mindestens eine dieser WebSocket-Verbindungen (wss) muss erlaubt sein:',
+    ...L.map((u) => '  ' + relayAddr(u) + (u === SIG ? '  (PeerJS-Vermittlung, wird auch als Relais genutzt)' : '  (MQTT über WebSocket)')),
+    '', 'Optional für Direktverbindungen zwischen den Geräten (WebRTC):',
+    '  UDP zu stun.l.google.com:19302 (STUN)', '  UDP/TCP zu eu-0.turn.peerjs.com:3478 und us-0.turn.peerjs.com:3478 (TURN)',
+    '  WLAN ohne Client-Isolation im selben Netz', '',
+    'Webfilter: Die Adressen bitte nicht als Peer-to-Peer/Filesharing sperren und WebSocket-Upgrades nicht blockieren.'].join('\n');
+}
+let NT_HTML = '';
+async function connTest(id) {
+  const L = relayList();
+  const res = { stun: null, relays: L.map(() => null) };
+  const label = { true: 'erreichbar', false: 'nicht erreichbar', null: 'prüfe …' };
+  const row = (name, addr, st, lbl) => `<div class="row" style="margin:4px 0;flex-wrap:nowrap"><span class="grow">${esc(name)}<br><span class="small faint">${esc(addr)}</span></span><b style="white-space:nowrap;color:${st === true ? 'var(--ok)' : st === false ? 'var(--accel)' : 'var(--muted)'}">${(lbl || label)[String(st)]}</b></div>`;
   const draw = () => {
-    out.innerHTML = `<div class="card stack" style="margin-top:14px">${row('Direktverbindung (PeerJS-Vermittlung)', res.peer)}${relayList().map((u, i) => row('Relais ' + relayName(u), res.relays[i])).join('')}
-      ${res.peer !== null && res.relays.every((x) => x !== null) ? `<p class="small muted" style="margin:0">${res.peer || res.relays.some(Boolean) ? 'Mindestens ein Weg funktioniert in diesem Netz – das Spiel sollte laufen. Teams sollten im selben Netz denselben Test bestehen.' : 'Kein Weg erreichbar. Vermutlich blockiert das Netz WebSockets oder externe Dienste. Ausweg: Ein-Geräte-Modus oder ein anderes Netz (z. B. Hotspot).'}</p>` : ''}</div>`;
+    const done = res.stun !== null && res.relays.every((x) => x !== null);
+    const good = L.filter((u, i) => res.relays[i]);
+    let verdict = '';
+    if (good.length) verdict = `<p style="margin:0;color:var(--ok)"><b>Das Spiel sollte in diesem Netz laufen.</b></p><p class="small muted" style="margin:0">${good.length === 1 ? 'Funktionierender Weg' : 'Funktionierende Wege'}: ${esc([...new Set(good.map(relayName))].join(', '))}. ${id === 'cnettest' ? 'Kommt ihr trotzdem nicht hinein, prüft den Raumcode und ob der Raum auf dem Beamer geöffnet ist. Die Spielleitung sollte denselben Test in ihrem Netz machen.' : 'Die Teams sollten denselben Test in ihrem Netz bestehen.'}</p>`;
+    else if (done && res.stun) verdict = '<p style="margin:0;color:var(--warn)"><b>Nur die Direktverbindung ist möglich.</b></p><p class="small muted" style="margin:0">Das klappt oft, aber nicht in jedem WLAN. Probiert einen Beitritt aus.</p>';
+    else if (done) verdict = '<p style="margin:0;color:var(--accel)"><b>In diesem Netz ist kein Weg erreichbar.</b></p><p class="small muted" style="margin:0">Das Netz sperrt vermutlich WebSockets oder die genutzten Dienste. Auswege: mobile Daten oder ein Handy-Hotspot, der Ein-Geräte-Modus – oder die Schul-IT gibt die Adressen unten frei.</p>';
+    NT_HTML = `<div class="card stack" style="margin-top:14px;text-align:left">
+      ${L.map((u, i) => row(u === SIG ? 'Relais über die PeerJS-Vermittlung' : 'Relais über MQTT-Broker', relayAddr(u), res.relays[i])).join('')}
+      ${row('Direktverbindung (WebRTC über UDP)', 'stun.l.google.com:19302', res.stun, { true: 'möglich', false: 'gesperrt', null: 'prüfe …' })}
+      ${verdict}
+      ${done ? `<details class="small"><summary class="muted">Hinweis für die Schul-IT</summary><pre style="white-space:pre-wrap;font-size:.9em;margin:8px 0">${esc(itInfo())}</pre><button class="btn-ghost btn-small" data-act="copyit">Text kopieren</button></details>` : ''}</div>`;
+    const out = document.getElementById(id); if (out) out.innerHTML = NT_HTML;
   };
   draw();
-  if (typeof Peer !== 'undefined') {
-    const p = new Promise((resolve) => { let done = false; try { const peer = new Peer(peerOptions()); peer.on('open', () => { if (!done) { done = true; resolve(true); } try { peer.destroy(); } catch (e) {} }); peer.on('error', () => { if (!done) { done = true; resolve(false); } }); setTimeout(() => { if (!done) { done = true; resolve(false); } try { peer.destroy(); } catch (e) {} }, 10000); } catch (e) { resolve(false); } });
-    p.then((ok) => { res.peer = ok; draw(); });
-  } else { res.peer = false; draw(); }
-  relayList().forEach((u, i) => {
-    let done = false;
-    const m = new Mqtt(u, { open: () => { if (!done) { done = true; res.relays[i] = true; draw(); } m.close(); }, msg: () => {}, close: () => { if (!done) { done = true; res.relays[i] = false; draw(); } } });
+  stunTest().then((ok) => { res.stun = ok; draw(); });
+  L.forEach((u, i) => {
+    let fin = false;
+    const h = { open: () => { if (!fin) { fin = true; res.relays[i] = true; draw(); } m.close(); }, msg: () => {}, close: () => { if (!fin) { fin = true; res.relays[i] = false; draw(); } } };
+    const m = u === SIG ? new SigLink(ID_PREFIX + 'test-' + randCode(10), 'TEST', h) : new Mqtt(u, h);
     m.connect();
   });
+}
+function copyText(text) {
+  const ok = () => toast('Kopiert.');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, () => toast('Kopieren nicht möglich – bitte markieren und kopieren.'));
+  else toast('Kopieren nicht möglich – bitte markieren und kopieren.');
 }
 
 // ======================= Spielleitung: Zustand und Regeln =======================
@@ -704,7 +801,7 @@ function newGame(cfg) {
   const st = {
     v: 1, game: cfg.game || 'turm', code: randCode(5), cfg, phase: 'lobby', round: 0, events,
     teams, dec: {}, pts: {}, log: [], accel: {}, contracts: [], nextId: 1,
-    insp: [], duty: {}, news: [], priv: {}, rights: {}, e6: false, e4: [], europaGoal: false, mand: 0, wa: newWA(),
+    insp: [], duty: {}, news: [], priv: {}, rights: {}, e6: false, e4: [], europaGoal: false, mand: 0, wa: newWA(), coop: { div: {}, tax: {} },
     tower: { levels, pulled: 0, toPull: 0, collapsed: false, hazardLast: 0, last: null, anim: 0, shield: 0, roundTotal: 0 },
     reveal: null, ctrl: null, timerEnd: null, timerTotal: 0, result: null,
   };
@@ -726,6 +823,11 @@ function addPts(lab, d, why) { S.pts[lab] = (S.pts[lab] || 0) + d; S.log.push({ 
 function contractActiveAt(c, r) { return c.status === 'aktiv' && c.from <= r && r <= c.to; }
 function hasDuty(lab, r) { return S.contracts.some((c) => contractActiveAt(c, r) && c.partners.includes(lab)); }
 function canZ(lab, r) { return S.contracts.some((c) => contractActiveAt(c, r) && c.approval && c.partners.includes(lab)); }
+// Vertragsanreize: Kooperationsdividende für vertragstreue Partner, Clubzoll für Außenstehende
+const DIV_MAX = 2;
+function partnersOf(lab, r) { const set = new Set(); S.contracts.forEach((c) => { if (contractActiveAt(c, r) && c.partners.includes(lab)) c.partners.forEach((p) => { if (p !== lab) set.add(p); }); }); return activeLabs().filter((l) => set.has(l)); }
+function clubOf(r) { const set = new Set(); S.contracts.forEach((c) => { if (contractActiveAt(c, r) && c.control && c.partners.length >= 2) c.partners.forEach((p) => set.add(p)); }); return activeLabs().filter((l) => set.has(l)); }
+function coopOf() { if (!S.coop) S.coop = { div: {}, tax: {} }; return S.coop; }
 function controlEligible(r) { const set = new Set(); S.contracts.forEach((c) => { if (contractActiveAt(c, r) && c.control) c.partners.forEach((p) => set.add(p)); }); return activeLabs().filter((l) => set.has(l)); }
 function contractText(c) {
   const who = c.partners.map(rs).join(', ');
@@ -769,6 +871,8 @@ function viewFor(role) {
       me.pts = S.pts[role] || 0;
       me.choice = S.dec[r] && S.dec[r][role] ? S.dec[r][role].c : null;
       me.duty = hasDuty(role, r); me.canZ = canZ(role, r);
+      me.divMax = Math.min(DIV_MAX, partnersOf(role, r).length);
+      { const club = clubOf(r); me.club = club; me.clubTax = club.length > 0 && !club.includes(role); }
       if (S.rights.spy && S.rights.spy.by === role && !S.rights.spy.used && ['event', 'negotiation', 'decision'].includes(S.phase)) me.spy = activeLabs().filter((l) => l !== role);
       const W = waOf(); me.iv = { praemie: W.praemie.includes(role), zoll: W.zoll.includes(role), moratorium: W.moratorium };
     } else {
@@ -1000,8 +1104,8 @@ function enterReveal() {
     const d = D[lab];
     if (d.c === 'Z') {
       d.die = 1 + randInt(6); d.ok = d.die >= 3;
-      if (d.ok) { addPts(lab, 2, 'Zulassung bestanden'); S.accel[lab] = (S.accel[lab] || 0) + 1; lines.push(rn(lab) + ' beantragt eine Zulassung – Würfel ' + d.die + ': zugelassen (+2 Punkte, kein Block).'); }
-      else { addPts(lab, 1, 'Zulassung nicht bestanden – zählt als Bremsen'); if (ev === 'E5') addPts(lab, 1, 'Vertrauensbonus (Proteste)'); lines.push(rn(lab) + ' beantragt eine Zulassung – Würfel ' + d.die + ': nicht zugelassen, zählt als Bremsen.'); }
+      if (d.ok) { addPts(lab, 3, 'Zulassung bestanden'); S.accel[lab] = (S.accel[lab] || 0) + 1; lines.push(rn(lab) + ' beantragt eine Zulassung – Würfel ' + d.die + ': zugelassen (+3 Punkte, kein Block).'); }
+      else { addPts(lab, -2, 'Zulassung abgelehnt'); lines.push(rn(lab) + ' beantragt eine Zulassung – Würfel ' + d.die + ': abgelehnt (−2 Punkte für ' + rs(lab) + ', kein Block).'); }
     } else if (d.c === 'V') {
       nV++; S.accel[lab] = (S.accel[lab] || 0) + 1;
       addPts(lab, S.e6 ? 4 : 3, 'Beschleunigen');
@@ -1012,9 +1116,25 @@ function enterReveal() {
       if (ev === 'E5') addPts(lab, 1, 'Vertrauensbonus (Proteste)');
     }
   });
+  const C = coopOf(), club = clubOf(r);
+  let anyContract = false;
+  labs.forEach((lab) => {
+    const d = D[lab], loyalGain = d.c === 'B' || (d.c === 'Z' && d.ok);
+    const P = partnersOf(lab, r);
+    if (P.length) anyContract = true;
+    if (P.length && loyalGain) {
+      const loyal = P.filter((p) => D[p] && D[p].c !== 'V').length, div = Math.min(DIV_MAX, loyal);
+      if (div) { addPts(lab, div, 'Kooperationsdividende (' + loyal + ' von ' + P.length + (P.length === 1 ? ' Partner' : ' Partnern') + ' vertragstreu)'); C.div[lab] = (C.div[lab] || 0) + div; }
+      const bad = P.length - loyal;
+      if (bad) priv(lab, 'Achtung: ' + (P.length === 1 ? 'Euer Vertragspartner hat' : bad === 1 ? 'Einer eurer ' + P.length + ' Vertragspartner hat' : bad + ' eurer ' + P.length + ' Vertragspartner haben') + ' in diesem Jahr beschleunigt. ' + (div ? 'Eure Kooperationsdividende fällt kleiner aus.' : 'Ihr bekommt keine Kooperationsdividende.'));
+    }
+    if (d.c === 'V' && club.length && !club.includes(lab)) { addPts(lab, -1, 'Clubzoll (außerhalb des Vertragsclubs beschleunigt)'); C.tax[lab] = (C.tax[lab] || 0) + 1; }
+  });
+  if (anyContract) lines.push('Kooperationsdividende: Vertragstreue Labore erhalten +1 je treuem Partner (höchstens +2). Die Höhe sehen nur sie selbst.');
+  if (club.length && club.length < labs.length) lines.push('Vertragsclub (' + club.map(rs).join(', ') + '): Wer außerhalb des Clubs beschleunigt hat, zahlt 1 Punkt Clubzoll.');
   const WA = waOf();
   labs.forEach((lab) => {
-    const d = D[lab], braked = d.c === 'B' || (d.c === 'Z' && !d.ok);
+    const d = D[lab], braked = d.c === 'B';
     if (WA.praemie.includes(lab) && braked) addPts(lab, 2, 'Bremsprämie der Weltaufsicht');
     if (WA.zoll.includes(lab) && d.c === 'V') addPts(lab, -2, 'Strafzoll der Weltaufsicht');
     if (WA.moratorium && d.c === 'V') addPts(lab, -1, 'Notfall-Moratorium');
@@ -1100,7 +1220,8 @@ function finish() {
     if (l === 'offen') met = Math.max(...labs.map((x) => base[x])) - base.offen <= 6;
     if (l === 'rakete') met = (S.accel.rakete || 0) >= 4;
     const bonus = !collapsed && met ? (l === 'europa' ? 4 : 3) : 0;
-    final[l] = { base: base[l], bonus, total: collapsed ? 0 : base[l] + bonus, met, na };
+    const C = coopOf();
+    final[l] = { base: base[l], bonus, total: collapsed ? 0 : base[l] + bonus, met, na, div: C.div[l] || 0, tax: C.tax[l] || 0 };
   });
   const top = collapsed ? null : Math.max(...labs.map((l) => final[l].total));
   const winners = collapsed ? [] : labs.filter((l) => final[l].total === top);
@@ -1136,7 +1257,7 @@ const RUMORS = {
   g4: 'steht kurz vor einem gewaltigen Durchbruch',
 };
 const AGUIDE = [
-  ['Verträge stiften', 'Schlagt Bremsverträge vor oder zeichnet Vorschläge der Labore gegen. Nur Verträge mit Kontrollklausel und eurer Gegenzeichnung dürft ihr kontrollieren – und nur sie bringen euch zusätzliche Mandate.'],
+  ['Verträge stiften', 'Schlagt Bremsverträge vor oder zeichnet Vorschläge der Labore gegen. Nur Verträge mit Kontrollklausel und eurer Gegenzeichnung dürft ihr kontrollieren – und nur sie bringen euch zusätzliche Mandate. Eure Argumente: Vertragstreue Labore erhalten eine Kooperationsdividende, und ab zwei überwachten Partnern zahlt jedes Labor außerhalb des Vertragsclubs beim Beschleunigen 1 Punkt Clubzoll.'],
   ['Mandate einsetzen', 'Zu Beginn jedes Jahres erhaltet ihr 3 Mandate, dazu 1 Mandat pro überwachtem Vertrag (höchstens 7). Damit bezahlt ihr Kontrollen und Eingriffe.'],
   ['Kontrollieren', 'In der Kontrollphase prüft ihr Labore: Vertragspartner kosten 1 Mandat, alle anderen 2 Mandate (Sonderinspektion). Das Ergebnis seht nur ihr. Einen Vertragsbruch veröffentlicht ihr sofort – oder ihr haltet ihn zurück und nutzt ihn später.'],
   ['Eingreifen', 'Bremsprämien, Strafzölle, Gerüchte, Lauschangriffe, ein Notfall-Moratorium: Ihr könnt das Geschehen lenken – auch mit fragwürdigen Mitteln.'],
@@ -1319,7 +1440,8 @@ function contractForm(v, ui, isAufsicht) {
     <label class="chk"><input type="checkbox" data-draft="control" ${d.control ? 'checked' : ''}> Kontrollklausel</label>
     ${d.control ? `<div class="small muted" style="margin-top:-4px">${isAufsicht ? 'Ihr überwacht den Vertrag selbst.' : 'Die Weltaufsicht muss gegenzeichnen.'} Sie darf die Partner in der Kontrollphase prüfen. Strafe bei Bruch:</div>
       <div class="seg">${[3, 5, 8].map((p) => `<label><input type="radio" name="pen" data-draft="penalty" value="${p}" ${Number(d.penalty || 5) === p ? 'checked' : ''}>−${p} Punkte</label>`).join('')}</div>` : ''}
-    <label class="chk"><input type="checkbox" data-draft="approval" ${d.approval ? 'checked' : ''}> Zulassungsprüfung erlauben (Würfel)</label>
+    <label class="chk"><input type="checkbox" data-draft="approval" ${d.approval ? 'checked' : ''}> Zulassungsprüfung erlauben (Würfel 3–6: +3, 1–2: −2, nie ein Block)</label>
+    <details class="small"><summary class="muted">Was bringt ein Vertrag?</summary><ul class="priv" style="margin-top:6px"><li><b>Kooperationsdividende:</b> Wer vertragstreu bremst oder eine Zulassung besteht, erhält +1 Punkt je Partner, der ebenfalls treu bleibt (höchstens +2). Bricht ein Partner den Vertrag, fällt eure Dividende kleiner aus – so merkt ihr es.</li><li><b>Vertragsclub:</b> Gilt ein Vertrag mit Kontrollklausel und mindestens zwei Laboren, zahlt jedes Labor außerhalb beim Beschleunigen 1 Punkt Clubzoll.</li><li><b>Zulassungsprüfung:</b> geregelter Fortschritt ohne Risiko für den Turm. Würfel 3–6: zugelassen, +3 Punkte und Dividende. Würfel 1–2: abgelehnt, −2 Punkte nur für den Antragsteller, keine Dividende. Für die Partner zählt der Antrag in beiden Fällen als vertragstreu.</li></ul></details>
     <div class="row"><button class="btn-primary" data-act="propose">${isAufsicht ? 'Vertrag vorlegen' : 'Vorschlagen'}</button><button class="btn-ghost" data-act="form-close">Abbrechen</button></div></div></div>`;
 }
 function aufsichtInterventions(v, ui) {
@@ -2171,7 +2293,8 @@ function hostGame() {
 }
 function contractsBoard() {
   const list = S.contracts.filter((c) => !['verfallen'].includes(c.status)).slice(-8).reverse();
-  return `<div class="card board"><h3>Verträge</h3>${list.length ? list.map((c) => {
+  const club = S.round ? clubOf(S.round) : [];
+  return `<div class="card board"><h3>Verträge</h3>${club.length ? `<p class="small" style="margin:0 0 8px"><span class="tag ok">Vertragsclub</span> ${esc(club.map(rs).join(', '))} · Clubzoll für Außenstehende, die beschleunigen</p>` : ''}${list.length ? list.map((c) => {
     const st = { aktiv: '<span class="tag ok">in Kraft</span>', offen: '<span class="tag warn">wartet auf Unterschriften</span>', abstimmung: '<span class="tag warn">Abstimmung läuft</span>', abgelehnt: '<span class="tag">abgelehnt</span>', gekuendigt: '<span class="tag">gekündigt</span>', abgelaufen: '<span class="tag">abgelaufen</span>' }[c.status] || '';
     const sigs = !c.vote && c.status === 'offen' ? sigLine(c) : c.vote && c.status === 'abstimmung' ? 'Stimmen: ' + Object.keys(c.votes).length + '/' + activeLabs().length : '';
     return `<div class="contract ${c.status}"><span class="who">Nr. ${c.id}</span> ${st}${c.control ? ' <span class="tag ok">überwacht</span>' : ''}<br>${esc(contractText(c))}${sigs ? `<div class="faint small">${esc(sigs)}</div>` : ''}</div>`;
@@ -2194,7 +2317,8 @@ function hostStage() {
   switch (S.phase) {
     case 'event': return eventCard(ev, r) + (S.rights.spy ? '<p class="muted" style="margin-top:14px">Spionage: Ein Labor wurde geheim ausgelost.</p>' : '') + (S.e4.length ? '<p class="muted" style="margin-top:14px">Investoren: Das Labor mit dem niedrigsten Punktestand wurde geheim informiert.</p>' : '');
     case 'negotiation': return `<div class="card stack"><div class="kicker">Jahr ${year(r)} · Verhandlung</div><div class="huge">Verhandelt!</div>
-      <p style="font-size:1.25em">Sprecht miteinander. Verträge schlagt ihr auf euren Geräten vor und unterschreibt sie dort. Verträge mit Kontrollklausel gelten erst, wenn auch die Weltaufsicht gegengezeichnet hat.</p>${timerHTML()}
+      <p style="font-size:1.25em">Sprecht miteinander. Verträge schlagt ihr auf euren Geräten vor und unterschreibt sie dort. Verträge mit Kontrollklausel gelten erst, wenn auch die Weltaufsicht gegengezeichnet hat.</p>
+      <div class="row"><span class="tag ok">Vertragstreu bremsen: +1 je treuem Partner (max. +2)</span><span class="tag warn">Vertragsclub: Außenstehende zahlen beim Beschleunigen −1</span><span class="tag">Zulassung: bestanden +3, abgelehnt −2 – nie ein Block</span></div>${timerHTML()}
       ${S.rights.vote ? '<p class="effect">Massenentlassungen: Die Weltaufsicht darf einen Vertrag zur Abstimmung für alle stellen.</p>' : ''}</div>`;
     case 'decision': {
       const labs = activeLabs(), D = S.dec[r] || {}; const n = labs.filter((l) => D[l]).length;
@@ -2295,7 +2419,7 @@ function hostEnd() {
        <div class="towerbox">${towerHTML(true)}</div></div>`
     : `<div class="card stack"><div class="kicker">Spielende · ${year(R.rounds)}</div><div class="huge">Der Turm steht.</div>
        <p style="font-size:1.2em">${R.winners.length ? 'Gewonnen ' + (R.winners.length > 1 ? 'haben: ' : 'hat: ') + R.winners.map(rn).join(' und ') : ''}${S.cfg.aufsicht ? ' · Weltaufsicht: ' + (R.aufsichtWin ? 'gewonnen – ein Vertrag mit Kontrollklausel gilt.' : 'nicht gewonnen – kein Vertrag mit Kontrollklausel in Kraft.') : ''}</p>
-       <div class="podium">${sorted.map((l) => `<div class="pl ${R.winners.includes(l) ? 'win' : ''}"><div class="kicker" style="color:${ROLES[l].c}">${esc(ROLES[l].name)}</div><div class="pts">${R.final[l].total}</div><div class="small muted">${R.final[l].base} Punkte · ${goalLine(l)}</div></div>`).join('')}</div></div>`;
+       <div class="podium">${sorted.map((l) => `<div class="pl ${R.winners.includes(l) ? 'win' : ''}"><div class="kicker" style="color:${ROLES[l].c}">${esc(ROLES[l].name)}</div><div class="pts">${R.final[l].total}</div><div class="small muted">${R.final[l].base} Punkte · ${goalLine(l)}</div>${R.final[l].div || R.final[l].tax ? `<div class="small faint">${R.final[l].div ? 'davon +' + R.final[l].div + ' Kooperationsdividende' : ''}${R.final[l].div && R.final[l].tax ? ' · ' : ''}${R.final[l].tax ? '−' + R.final[l].tax + ' Clubzoll' : ''}</div>` : ''}</div>`).join('')}</div></div>`;
   return head + `<div class="card stack" style="margin-top:18px"><h3 class="kicker">Was wirklich geschah</h3>${protoTable(R)}
     <p class="small muted">B = gebremst · V = beschleunigt · Z = Zulassung (✓ bestanden). „erwischt“ = Vertragsbruch aufgedeckt und veröffentlicht, „entdeckt, verschwiegen“ = die Weltaufsicht wusste davon und schwieg, „unentdeckt“ = Vertragsbruch ohne Kontrolle. Gezogene Blöcke: ${R.pulled}.${S.cfg.tower === 'digital' ? ' Einsturzwahrscheinlichkeit beim letzten gezogenen Block: ' + Math.round(R.hazard * 100) + ' %.' : ''}</p></div>
     ${aufsichtReview()}
@@ -2446,11 +2570,12 @@ function teamPhase(v, ui) {
       if (!isLab) return `<div class="card stack"><div class="kicker">Entscheidung</div>${timer}<p>Die Labore entscheiden geheim. Beobachtet, wer zögert – und wer schnell ist.</p><p class="muted">${v.decided} von ${v.labs.length} Laboren haben entschieden.</p></div>`;
       const sel = me.choice;
       return `<div class="card stack"><div class="kicker">Geheime Entscheidung · Jahr ${year(v.round)}</div>${timer}
-        ${me.duty ? '<p class="effect" style="font-size:1em">Ihr habt einen Bremsvertrag für dieses Jahr. Wer beschleunigt, bricht ihn – deckt die Weltaufsicht das auf, kostet es die vereinbarte Strafe.</p>' : ''}
+        ${me.duty ? `<p class="effect" style="font-size:1em">Ihr habt einen Bremsvertrag für dieses Jahr. Bremst ihr${me.canZ ? ' oder besteht ihr die Zulassung' : ''}, gibt es die Kooperationsdividende: +1 je vertragstreuem Partner (bei euch höchstens +${me.divMax}). Wer beschleunigt, bricht den Vertrag – deckt die Weltaufsicht das auf, kostet es die vereinbarte Strafe.</p>` : ''}
+        ${me.clubTax ? `<p class="muted small">Vertragsclub aktiv (${me.club.map(rs).join(', ')}): Beschleunigt ihr außerhalb des Clubs, zahlt ihr 1 Punkt Clubzoll.</p>` : ''}
         ${me.iv && (me.iv.praemie || me.iv.zoll || me.iv.moratorium) ? `<div class="row">${me.iv.praemie ? '<span class="tag ok">Bremsprämie: +2, wenn ihr bremst</span>' : ''}${me.iv.zoll ? '<span class="tag warn">Strafzoll: −2, wenn ihr beschleunigt</span>' : ''}${me.iv.moratorium ? '<span class="tag warn">Notfall-Moratorium: Beschleunigen kostet 1 Punkt und einen Block extra</span>' : ''}</div>` : ''}
-        <div class="choice"><button class="btn-brake ${sel === 'B' ? 'sel' : ''}" data-act="decide" data-c="B">BREMSEN<small>+1 Punkt · kein Block</small></button>
-        <button class="btn-accel ${sel === 'V' ? 'sel' : ''}" data-act="decide" data-c="V">BESCHLEUNIGEN<small>+${v.accelPts} Punkte · ein Block</small></button>
-        ${me.canZ ? `<button class="z ${sel === 'Z' ? 'sel' : ''}" data-act="decide" data-c="Z">ZULASSUNG BEANTRAGEN<small>öffentlich · Würfel 3–6: +2 ohne Block · 1–2: zählt als Bremsen</small></button>` : ''}</div>
+        <div class="choice"><button class="btn-brake ${sel === 'B' ? 'sel' : ''}" data-act="decide" data-c="B">BREMSEN<small>+1 Punkt${me.divMax ? ' · bis +' + me.divMax + ' Dividende' : ''} · kein Block</small></button>
+        <button class="btn-accel ${sel === 'V' ? 'sel' : ''}" data-act="decide" data-c="V">BESCHLEUNIGEN<small>+${v.accelPts} Punkte${me.clubTax ? ' · −1 Clubzoll' : ''} · ein Block</small></button>
+        ${me.canZ ? `<button class="z ${sel === 'Z' ? 'sel' : ''}" data-act="decide" data-c="Z">ZULASSUNG BEANTRAGEN<small>öffentlich · kein Block · Würfel 3–6: +3${me.divMax ? ' und Dividende' : ''} · 1–2: abgelehnt, −2 Punkte</small></button>` : ''}</div>
         <p class="muted small">${sel ? 'Eure Wahl: <b>' + ({ B: 'Bremsen', V: 'Beschleunigen', Z: 'Zulassung beantragen' }[sel]) + '</b>. Ihr könnt bis zum Ende der Phase umentscheiden.' : 'Noch keine Wahl. Ohne Wahl bremst ihr automatisch.'}</p></div>`;
     }
     case 'control': {
@@ -2550,7 +2675,7 @@ function startClient(code, local) {
   setInterval(() => {
     if (!C.net) return;
     if (C.local) { C.net.send({ t: 'ping' }); return; }
-    if (!C.net.active) { if (!C.view) renderClient(); return; } // noch im Aufbau: nicht abbrechen
+    if (!C.net.active) { if (!C.view && !C.slowShown) renderClient(); return; } // noch im Aufbau: nicht abbrechen
     C.net.send({ t: 'ping' });
     if (Date.now() - C.lastMsg > 16000) { C.status = 'Keine Antwort von der Spielleitung – verbinde neu …'; C.lastMsg = Date.now(); renderClient(); C.net.reset(); }
   }, 5000);
@@ -2581,12 +2706,12 @@ function renderClient() {
   let h = '<div class="team">';
   if (C.status) h += `<div class="card" style="border-color:var(--warn);margin-bottom:12px">${esc(C.status)}</div>`;
   if (!C.view) {
-    const slow = Date.now() - C.started > 12000;
+    const slow = Date.now() - C.started > 12000; if (slow) C.slowShown = true;
     h += `<div class="card cover"><div class="stack"><div class="kicker">Raum ${esc(C.code)}</div><h2>Verbinde …</h2><p class="muted">Direktverbindung und Relais werden parallel versucht – der schnellere Weg gewinnt.</p>
-      ${slow ? '<div class="effect" style="font-size:.95em;text-align:left">Das dauert ungewöhnlich lange. Prüft: Ist der Raum auf dem Beamer geöffnet und der Code richtig? Seid ihr im selben Netz wie die Spielleitung? Auf der Startseite gibt es einen Verbindungstest.</div>' : ''}
-      <button class="btn-ghost btn-small" data-act="leave">Anderen Code eingeben</button></div></div>`;
+      ${slow ? '<div class="effect" style="font-size:.95em;text-align:left">Das dauert ungewöhnlich lange. Prüft: Ist der Raum auf dem Beamer geöffnet und der Code richtig? Sperrt das WLAN die Verbindung, helfen mobile Daten oder ein Hotspot. Der Test zeigt, welche Wege in diesem Netz funktionieren.</div>' : ''}
+      <div class="row"><button class="btn-ghost btn-small" data-act="leave">Anderen Code eingeben</button>${slow ? '<button class="btn-ghost btn-small" data-act="c-nettest">Verbindung testen</button>' : ''}</div>${slow ? '<div id="cnettest">' + (C.testing ? NT_HTML : '') + '</div>' : ''}</div></div>`;
   }
-  else h += teamHTML(C.view, C.ui);
+  else h += teamHTML(C.view, C.ui) + (C.local ? '' : `<p class="small faint" style="text-align:center;margin-top:18px">Verbunden über: ${esc(C.net.via() || '–')}</p>`);
   h += '</div>';
   root.innerHTML = h;
   window.scrollTo(0, y);
@@ -2594,6 +2719,8 @@ function renderClient() {
 }
 function clientClick(e) {
   const el = e.target.closest('[data-act]'); if (!el || !C) return;
+  if (el.dataset.act === 'c-nettest') { C.testing = true; el.disabled = true; connTest('cnettest'); return; }
+  if (el.dataset.act === 'copyit') { copyText(itInfo()); return; }
   if (el.dataset.act === 'join') { C.net.send({ t: 'join', role: el.dataset.role, token: null }); return; }
   if (el.dataset.act === 'leave') { location.href = location.pathname; return; }
   clientAction(e, el, C.ui, (m) => { if (!C.net.send(m)) toast('Keine Verbindung – bitte kurz warten.'); }, renderClient, C.view);
@@ -2617,7 +2744,7 @@ function landing() {
     <div style="margin-top:18px"><button class="btn-ghost btn-small" data-act="nettest">Verbindung in diesem Netz testen</button><div id="nettest"></div></div>
     <details class="info"><summary>Datenschutz und Technik</summary>
       <p>Es werden keine Namen oder anderen personenbezogenen Angaben erfasst; Teams wählen nur eine Rolle. Die Spieldaten werden direkt zwischen den Geräten übertragen (WebRTC, verschlüsselt) und auf keinem Server gespeichert. Das Gerät der Spielleitung hält den Spielstand im Browserspeicher, damit ein versehentliches Neuladen das Spiel nicht beendet.</p>
-      <p>Für den Verbindungsaufbau nutzt die Seite parallel zwei Wege: den öffentlichen Vermittlungsdienst von PeerJS (0.peerjs.com) für eine Direktverbindung und öffentliche MQTT-Relais (broker.emqx.io, broker.hivemq.com, mqtt.eclipseprojects.io, test.mosquitto.org). Über die Relais laufen nur Ende-zu-Ende-verschlüsselte Spieldaten (AES-GCM, Schlüssel aus dem Raumcode); die Betreiber sehen technische Verbindungsdaten wie IP-Adressen. Gegebenenfalls mit der oder dem Datenschutzbeauftragten der Schule abstimmen. Ohne Netz funktioniert der Ein-Geräte-Modus.</p>
+      <p>Für den Verbindungsaufbau nutzt die Seite mehrere Wege parallel: den öffentlichen Vermittlungsdienst von PeerJS (0.peerjs.com) für eine Direktverbindung und – falls das Netz Direktverbindungen sperrt – als Relais, außerdem öffentliche MQTT-Relais (broker.emqx.io, broker.hivemq.com, mqtt.eclipseprojects.io, public.cloud.shiftr.io, test.mosquitto.org). Über die Relais laufen nur Ende-zu-Ende-verschlüsselte Spieldaten (AES-GCM, Schlüssel aus dem Raumcode); die Betreiber sehen technische Verbindungsdaten wie IP-Adressen. Gegebenenfalls mit der oder dem Datenschutzbeauftragten der Schule abstimmen. Ohne Netz funktioniert der Ein-Geräte-Modus.</p>
       <p class="faint small">Version ${VERSION} · enthält PeerJS (MIT-Lizenz, © Michelle Bu, Eric Zhang) und qrcode-generator (MIT-Lizenz, © Kazuhiko Arase).</p></details>
   </div></div>`;
 }
@@ -2705,7 +2832,8 @@ function boot() {
     const act = el.dataset.act;
     if (act === 'host') hostSetup();
     else if (act === 'joinform') joinForm('');
-    else if (act === 'nettest') { el.disabled = true; connTest(document.getElementById('nettest')); setTimeout(() => { el.disabled = false; }, 12000); }
+    else if (act === 'copyit') copyText(itInfo());
+    else if (act === 'nettest') { el.disabled = true; connTest('nettest'); setTimeout(() => { el.disabled = false; }, 12000); }
     else if (act === 'back') landing();
     else if (act === 'discard') { if (confirm('Gespeichertes Spiel verwerfen?')) { store.del(HOST_KEY); landing(); } }
     else if (act === 'resume') { const s = store.get(HOST_KEY); if (s) startHost(s); }
@@ -2724,6 +2852,7 @@ function boot() {
   };
 }
 window.addEventListener('error', (e) => { console.error(e.error || e.message); });
+window.__p2032 = { via: () => (C && C.net ? C.net.via() : ''), net: () => netInfo }; // für Diagnose und Tests
 boot();
 })();
 
