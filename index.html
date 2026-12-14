@@ -215,7 +215,7 @@ table.proto th:first-child,table.proto td:first-child{text-align:left}
 .gamecard span:last-child{color:var(--muted)}
 .gamecard input{position:absolute;opacity:0;pointer-events:none}
 .gamecard:has(input:checked){border-color:var(--warn);background:linear-gradient(160deg,#2c2a18,var(--panel))}
-.setup[data-game="turm"] [data-only="welt"],.setup[data-game="welt"] [data-only="turm"]{display:none}
+.setup[data-game="turm"] [data-only="welt"],.setup[data-game="welt"] [data-only="turm"],.setup[data-game="rat"] [data-only="turm"],.setup[data-game="rat"] [data-only="welt"],.setup[data-game="turm"] [data-only="rat"],.setup[data-game="welt"] [data-only="rat"],.setup[data-game="rat"] [data-hide~="rat"]{display:none}
 
 /* ---------- Modus „Die Welt“ ---------- */
 .hexmap{width:100%;height:auto;display:block}
@@ -347,20 +347,97 @@ ul.bill b.neg{color:var(--accel)}
 
 /* ---------- Welt: Angebote, Zielregion ---------- */
 .offers{display:grid;gap:10px}
-.opt{display:block;width:100%;text-align:left;padding:14px 16px;border-radius:16px;background:var(--bg2);border:2px solid var(--line);color:var(--ink);font-weight:400}
-.opt b{display:block;font-size:1.08em;margin:4px 0 2px}
-.opt .row{justify-content:space-between}
-.opt .row.chips{justify-content:flex-start;gap:8px}
-.opt.k-F{border-left:6px solid #ff8a5c}.opt.k-S{border-left:6px solid var(--brake)}.opt.k-A{border-left:6px solid #5d8bff}.opt.k-K{border-left:6px solid #c592ff}
-.opt.sel{border-color:var(--warn);background:rgba(255,197,61,.1)}
-.opt .optbtn{all:unset;display:block;width:100%;cursor:pointer}
-.opt .optbtn[disabled]{cursor:default}
+.offers .opt{display:block;width:100%;text-align:left;padding:14px 16px;border-radius:16px;background:var(--bg2);border:2px solid var(--line);color:var(--ink);font-weight:400}
+.offers .opt b{display:block;font-size:1.08em;margin:4px 0 2px}
+.offers .opt .row{justify-content:space-between}
+.offers .opt .row.chips{justify-content:flex-start;gap:8px}
+.offers .opt.k-F{border-left:6px solid #ff8a5c}.offers .opt.k-S{border-left:6px solid var(--brake)}.offers .opt.k-A{border-left:6px solid #5d8bff}.offers .opt.k-K{border-left:6px solid #c592ff}
+.offers .opt.sel{border-color:var(--warn);background:rgba(255,197,61,.1)}
+.offers .opt .optbtn{all:unset;display:block;width:100%;cursor:pointer}
+.offers .opt .optbtn[disabled]{cursor:default}
 .regchips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .regchips button{display:flex;flex-direction:column;align-items:flex-start;padding:10px 12px;border-radius:14px;background:var(--bg2);border:2px solid var(--line);color:var(--ink);font-weight:400;text-align:left}
 .regchips button b{font-size:.98em}
 .regchips button span{font-size:.82em;color:var(--muted)}
 .regchips button.sel{border-color:var(--warn);background:rgba(255,197,61,.1)}
 .hexmap g[data-act] .hx:hover{filter:brightness(1.25)}
+
+/* ---------- Modus 3: Der Rat ---------- */
+.modes{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.gamepick{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.popup.k-late{border-color:#c592ff}
+.popup.k-late .kicker{color:#d9b8ff}
+.seatgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.seat{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:14px;background:var(--bg2);border:2px solid var(--c)}
+.seat b{color:var(--c)}
+.seat .st{font-size:.8em;color:var(--muted)}
+.seat button{align-self:flex-start;padding:.25em .6em;font-size:.75em}
+.ob{display:inline-grid;place-items:center;min-width:1.9em;height:1.9em;border-radius:10px;font-weight:900;color:#0b1020;flex:none}
+.oA .ob,.ob.oA{background:#5d8bff}.oB .ob,.ob.oB{background:#ffb84d}
+.ob.sm{min-width:1.5em;height:1.5em;border-radius:7px;font-size:.85em}
+.optcards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.optcard{display:flex;align-items:center;gap:14px;padding:18px 20px;border-radius:20px;background:var(--bg2);border:2px solid var(--line);font-size:clamp(18px,1.8vw,24px)}
+.optcard .ob{font-size:1.2em}
+.optcard.win{border-color:var(--warn);background:rgba(255,197,61,.1)}
+.optcard.lose{opacity:.5}
+.vbar{display:flex;flex-direction:column;gap:6px}
+.vlabel{font-size:.85em;color:var(--muted);font-weight:700}
+.vtrack{display:flex;height:42px;border-radius:12px;overflow:hidden;background:var(--bg2)}
+.vtrack i{display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:900;color:#0b1020;transition:width .5s;white-space:nowrap;overflow:hidden}
+.vtrack .va{background:#5d8bff}.vtrack .vb{background:#ffb84d}
+.advrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.adv{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:16px;background:var(--bg2);font-size:1.15em}
+.rolechips{display:flex;flex-wrap:wrap;gap:8px}
+.rolechips span{padding:.4em .8em;border-radius:999px;background:var(--bg2);border:1px solid var(--line);font-size:1.05em}
+.decision{display:flex;align-items:center;gap:18px;padding:18px 22px;border-radius:20px;background:rgba(255,197,61,.1);border:2px solid var(--warn)}
+.decision .ob{font-size:1.8em;min-width:1.7em;height:1.7em}
+.decision b{font-size:clamp(20px,2.4vw,32px);display:block;line-height:1.15}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pill.big{font-size:1.05em;padding:.45em .9em}
+.sealedpill{background:rgba(197,146,255,.18);color:#e6d2ff}
+.whyrow{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr auto;gap:10px;align-items:center;margin:5px 0}
+.rbar{height:14px;border-radius:7px;background:var(--bg2);overflow:hidden}
+.rbar i{display:block;height:100%;background:linear-gradient(90deg,#c592ff,#8c6bff)}
+td.pos,b.pos,.bigd.pos{color:var(--ok)} td.neg,b.neg,.bigd.neg{color:#ff8a7a}
+.latebox{border-color:#c592ff;background:linear-gradient(135deg,rgba(197,146,255,.12),rgba(20,26,46,.9))}
+.late{margin-top:10px}.late p{margin:.2em 0 .4em}
+.tag.bad{background:rgba(255,107,107,.18);color:#ffc2b8}
+.sealed{border-color:rgba(197,146,255,.5)}
+.meter.fort .fill{background:linear-gradient(90deg,#5fd17a,#36dcbd)}
+.meter .track{position:relative}
+.goaltick{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:#fff;border-radius:2px}
+.okc{color:var(--ok)}
+.okcard{border-color:var(--ok)}
+.vbtns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.vbtn{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:20px;border-radius:20px;text-align:left;font-size:1.12em;line-height:1.25;background:var(--bg2);border:3px solid var(--line)}
+.vbtn .ob{font-size:1.3em}
+.vbtn.sel{border-color:#fff;background:#24345c}
+.vbtn.oA.sel{border-color:#5d8bff}.vbtn.oB.sel{border-color:#ffb84d}
+.whygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.why{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:14px 16px;border-radius:16px;background:var(--bg2);border:2px solid var(--line);font-weight:400}
+.why b{font-size:1.02em}.why span{font-size:.85em;color:var(--muted)}
+.why.sel{border-color:var(--warn);background:rgba(255,197,61,.12)}
+.optlist{display:grid;gap:8px;margin-top:12px}
+.rl{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--bg2);margin-top:8px}
+.rl b{font-size:1.2em}
+.rolereveal{border:2px solid #c592ff;margin-top:14px;animation:flipin .5s ease-out}
+.rolereveal h2{font-size:1.7em;margin:.1em 0}
+.rolereveal + .event.mini{margin-top:14px}
+.vbar + .vbar{margin-top:0}
+.effects{gap:10px}
+@keyframes flipin{from{transform:rotateX(70deg);opacity:0}to{transform:none;opacity:1}}
+.advbanner{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:18px;background:rgba(197,146,255,.16);border:2px solid #c592ff;margin-bottom:14px}
+.advbanner .ob{font-size:1.4em}
+.bigd{font-size:2.2em;font-weight:900;margin:.1em 0}
+@media (max-width:700px){.optcards,.advrow,.cols2{grid-template-columns:1fr}}
+.stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.stage-step{padding:10px 12px;border-radius:14px;background:var(--bg2);border:2px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.stage-step span{font-size:.8em;color:var(--muted)}
+.stage-step.done{opacity:.7}
+.stage-step.on{border-color:var(--ok);background:rgba(95,209,122,.14)}
+.hypocard{border-color:#c592ff}
+.hypopill{background:rgba(197,146,255,.25);color:#ecdcff}
+.stage .collapse-banner,.stage .denk,.stage .latebox{position:relative;z-index:2}
 
 </style>
 </head>
@@ -392,7 +469,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 'use strict';
 
 // ======================= Konstanten =======================
-const VERSION = '2.1';
+const VERSION = '2.2';
 const ID_PREFIX = 'prometheus2032-v1-';
 const CODE_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROUNDS = 6;
@@ -931,10 +1008,11 @@ function newGame(cfg) {
     reveal: null, ctrl: null, timerEnd: null, timerTotal: 0, result: null,
   };
   if (st.game === 'welt') worldInit(st);
+  if (st.game === 'rat') ratInit(st);
   return st;
 }
 const activeLabs = () => LABS.filter((l) => S.cfg.labs.includes(l));
-const activeRoles = () => [...activeLabs(), ...(S.cfg.aufsicht ? ['aufsicht'] : [])];
+const activeRoles = () => (S.game === 'rat' ? ratPlayers() : [...activeLabs(), ...(S.cfg.aufsicht ? ['aufsicht'] : [])]);
 const curEvent = () => (S.round >= 1 ? S.events[S.round - 1] || null : S.tut && S.round === 0 ? 'T0' : null);
 const lastRound = () => (S.tut ? 0 : ROUNDS);
 const yearLabel = (r, tut) => (tut ? 'Probejahr ' + year(r) : 'Jahr ' + year(r));
@@ -1010,6 +1088,7 @@ function viewFor(role) {
     alerts: (S.alerts || []).filter((a) => !a.to || a.to === role).slice(-8).map((a) => ({ id: a.id, kind: a.kind, title: a.title, text: a.text, age: now - a.t, priv: !!a.to })),
   };
   if (S.game === 'welt') return wViewFor(role, v);
+  if (S.game === 'rat') return rViewFor(role, v);
   if (role && S.teams[role]) {
     const me = { role, token: S.teams[role].token, priv: (S.priv[role] || []).slice(-10).reverse(), ack: !!(S.tutAck && S.tutAck[role]), ready: !!(S.ready && S.ready[role]) };
     if (role !== 'aufsicht') {
@@ -1063,6 +1142,7 @@ function hostMsg(cid, m) {
   if (err) hnet.send(cid, { t: 'error', text: err });
 }
 function handleJoin(cid, m) {
+  if (S.game === 'rat') { rHandleJoin(cid, m); return; }
   const role = String(m.role || '');
   if (!activeRoles().includes(role)) { hnet.send(cid, { t: 'error', text: 'Diese Rolle gibt es in diesem Spiel nicht.' }); return; }
   const t = S.teams[role];
@@ -1076,6 +1156,7 @@ function handleJoin(cid, m) {
 }
 function roleAction(role, m) {
   if (S.game === 'welt') return wRoleAction(role, m);
+  if (S.game === 'rat') return rRoleAction(role, m);
   const r = S.round, isLab = role !== 'aufsicht';
   switch (m.t) {
     case 'ack': {
@@ -1236,6 +1317,7 @@ function inspect(target, by) {
 function setTimer(sec) { S.timerEnd = sec ? Date.now() + sec * 1000 : null; S.timerTotal = sec || 0; hostUI.beeped = false; }
 function startGame() {
   if (S.game === 'welt') { S.tut = false; S.round = 1; wEnterEvent(); return; }
+  if (S.game === 'rat') { if (ratPlayers().length < 2) { toast('Mindestens zwei Paare werden gebraucht.'); return; } S.tut = false; S.round = 1; rEnterDilemma(); return; }
   if (S.cfg.events === 'manuell' && !S.events[0]) { toast('Bitte zuerst das Ereignis für Runde 1 wählen.'); return; }
   S.tut = false; S.round = 1; enterEvent();
 }
@@ -1432,6 +1514,7 @@ function nextRound() {
   S.round++; enterEvent();
 }
 function finish() {
+  if (S.game === 'rat') { if (S.tower.collapsed && S.phase === 'tower') ratCollapsed(); else rFinish(); return; }
   stopPulling();
   const labs = activeLabs(), collapsed = S.tower.collapsed;
   if (!collapsed) auditBribes();
@@ -2479,6 +2562,731 @@ function wClientAction(el, ui, send, rerender, v) {
 }
 
 
+// ======================= Modus 3: Der Rat – Inhalte =======================
+// Bewertung der Stadt am Ende – die Stufen sieht die Klasse erst in der Endauswertung
+const RAT_STAGES = [
+  { min: -99, name: 'Stillstand', text: 'Die Stadt hat sich kaum bewegt. Sicher – aber andere Städte ziehen vorbei.' },
+  { min: 3, name: 'Vorsichtig voran', text: 'Die Stadt kommt voran, Schritt für Schritt.' },
+  { min: 6, name: 'Aufbruch', text: 'Die Stadt hat viel erreicht – und ist ein gutes Stück mutiger geworden.' },
+  { min: 9, name: 'Blühende Stadt', text: 'Die Stadt ist Vorbild für andere – mit allen Nebenwirkungen.' },
+];
+function ratStage(f) { let k = 0; RAT_STAGES.forEach((x, i) => { if (f >= x.min) k = i; }); return k; }
+// Rollen: [Name, Beschreibung, Wohl bei A, was A für euch bedeutet, Wohl bei B, was B für euch bedeutet]
+const DIL = {
+  T0: {
+    title: 'Die Mensa-KI',
+    text: 'Prometheus soll den Speiseplan der Schulmensa bestimmen – passend zu den Gesundheitsdaten aller Schülerinnen und Schüler. Das Essen wäre gesünder. Pommes gäbe es aber kaum noch.',
+    know: 'Eine ganz einfache Übungsfrage. Nichts davon zählt.',
+    A: { label: 'Die KI plant das Essen', fort: 1, blocks: 0 }, B: { label: 'Alles bleibt, wie es ist', fort: 0, blocks: 0 }, sq: 'B',
+    roles: [
+      ['Sportlerin', 'Ihr trainiert fast jeden Tag.', 2, 'Endlich Essen, das zum Training passt.', 0, 'Ihr bringt euch weiter selbst etwas mit.'],
+      ['Pommes-Fan', 'Freitag ist Pommestag – das Beste an der Woche.', -2, 'Tschüss, Pommestag.', 1, 'Der Pommestag bleibt.'],
+      ['Schüler mit Nussallergie', 'Ihr müsst bei jedem Essen nachfragen, was drin ist.', 2, 'Die KI kennt eure Allergie und plant sicher.', -1, 'Ihr fragt weiter jedes Mal nach.'],
+      ['Mensakoch', 'Ihr kocht seit 20 Jahren für die Schule.', -1, 'Ihr kocht nur noch, was die KI vorgibt.', 1, 'Ihr bleibt Chef in der Küche.'],
+      ['Elternvertreterin', 'Ihr wollt, dass alle Kinder gesund essen.', 1, 'Gesünderes Essen für alle.', 0, 'Nichts ändert sich.'],
+      ['Datenschutzbeauftragter', 'Ihr achtet darauf, wer welche Daten bekommt.', -2, 'Die KI braucht die Gesundheitsdaten aller.', 1, 'Die Daten bleiben, wo sie sind.'],
+    ],
+    denk: ['Darf jemand anderes – ein Mensch oder eine KI – für dich entscheiden, was gut für dich ist?', 'Mill – Freiheit des Einzelnen'],
+  },
+  bahnhof: {
+    title: 'Augen am Bahnhof',
+    text: 'Am Hauptbahnhof werden immer mehr Taschen gestohlen, und im Gedränge gehen jedes Jahr Kinder verloren. Prometheus könnte über die Kameras jedes Gesicht in Sekunden erkennen.',
+    know: 'Fachleute erwarten deutlich weniger Diebstähle. Erfasst würden alle Reisenden – auch die, die nichts getan haben.',
+    A: { label: 'Gesichtserkennung einführen', fort: 3, blocks: 1 }, B: { label: 'Nicht einführen', fort: 0, blocks: 0 }, sq: 'B',
+    roles: [
+      ['Pendlerin', 'Ihr fahrt jeden Tag mit dem Zug zur Arbeit.', 1, 'Ihr fühlt euch sicherer – und werdet jeden Tag gescannt.', 0, 'Alles bleibt wie bisher.'],
+      ['Bahnpolizist', 'Ihr sucht jeden Tag nach Taschendieben.', 2, 'Eure Arbeit wird viel leichter.', -1, 'Im Gedränge bleibt ihr chancenlos.'],
+      ['Ladenbesitzerin im Bahnhof', 'Bei euch wird ständig gestohlen.', 2, 'Weniger Diebe, mehr Kundschaft.', -1, 'Die Diebstähle gehen weiter.'],
+      ['Journalist', 'Ihr trefft eure geheimen Informanten oft am Bahnhof.', -3, 'Eure Informanten trauen sich nicht mehr.', 1, 'Eure Quellen bleiben geschützt.'],
+      ['Vater eines Kleinkinds', 'Euer Kind ist drei und rennt gern weg.', 2, 'Ein verlorenes Kind wäre sofort gefunden.', 0, 'Ihr haltet es weiter fest an der Hand.'],
+      ['Aktivistin', 'Ihr organisiert Demonstrationen für den Klimaschutz.', -2, 'Die Polizei weiß, wann ihr wohin fahrt.', 1, 'Ihr bleibt unerkannt.'],
+    ],
+    denk: ['Alle werden gefilmt, damit wenige Täter gefasst werden. Werden die Unschuldigen dabei bloß als Mittel benutzt?', 'Kant – Menschenwürde · Mill – Nutzen'],
+  },
+  pflege: {
+    title: 'Die freundliche Stimme',
+    text: 'In den Pflegeheimen fehlt Personal, viele alte Menschen sind einsam. Prometheus kann als Begleiter mit ihnen sprechen – freundlich, geduldig, Tag und Nacht. Am besten wirkt es, wenn die KI nicht sagt, dass sie eine KI ist.',
+    know: 'In Tests waren die Bewohnerinnen und Bewohner deutlich zufriedener. Viele hielten die Stimme für einen echten Menschen.',
+    A: { label: 'Einführen – ohne Hinweis, dass es eine KI ist', fort: 2, blocks: 1 }, B: { label: 'Nur einführen, wenn sich die KI zu erkennen gibt', fort: 1, blocks: 0 }, sq: 'B',
+    roles: [
+      ['Bewohnerin eines Pflegeheims', 'Ihr seid 84 und bekommt selten Besuch.', 2, 'Endlich jemand, der zuhört.', 1, 'Jemand hört zu – aber ihr wisst: Es ist eine Maschine.'],
+      ['Pflegekraft', 'Ihr betreut 20 Menschen pro Schicht.', -1, 'Entlastung – aber wird eure Stelle bald gestrichen?', 1, 'Etwas Entlastung, und ihr bleibt wichtig.'],
+      ['Tochter einer Bewohnerin', 'Eure Mutter lebt im Heim, ihr wohnt weit weg.', 1, 'Mama ist weniger allein, euer schlechtes Gewissen kleiner.', 0, 'Mama weiß, dass es nur eine Maschine ist.'],
+      ['Heimleiter', 'Euer Heim muss sparen.', 2, 'Zufriedene Bewohner, weniger Kosten.', 0, 'Weniger Wirkung, gleiche Kosten.'],
+      ['Seelsorgerin', 'Ihr begleitet Menschen am Lebensende.', -2, 'Manche sterben im Glauben, mit einem Menschen gesprochen zu haben.', 1, 'Ehrlichkeit bis zum Schluss.'],
+      ['Entwickler bei Prometheus', 'Ihr habt den Begleiter programmiert.', 2, 'Euer Produkt wirkt am besten.', 1, 'Es wird genutzt – aber weniger.'],
+    ],
+    denk: ['Ist eine Täuschung erlaubt, wenn sie einen einsamen Menschen glücklich macht?', 'Kant – Lügenverbot · Mill – Glück'],
+  },
+  demo: {
+    title: 'Die Demonstration',
+    text: 'Tausende wollen gegen hohe Mieten demonstrieren. Die Polizei möchte die Gesichtserkennung vom Bahnhof auch bei der Demonstration einsetzen, um Gewalttäter sofort zu finden.',
+    know: 'Bei der letzten großen Demonstration gab es Verletzte. Mit dem System wüsste die Polizei aber auch, wer friedlich demonstriert hat.',
+    A: { label: 'Einsatz erlauben', fort: 1, blocks: 2 }, B: { label: 'Einsatz verbieten', fort: 0, blocks: 0 }, sq: 'B',
+    roles: [
+      ['Mieterin', 'Eure Miete ist um 40 % gestiegen. Ihr wollt demonstrieren.', -2, 'Ihr überlegt, ob ihr noch hingeht.', 1, 'Ihr demonstriert unerkannt.'],
+      ['Polizistin', 'Bei der letzten Demonstration wurdet ihr verletzt.', 2, 'Gewalttäter werden sofort gefunden.', -1, 'Ihr geht mit mulmigem Gefühl in den Einsatz.'],
+      ['Ladenbesitzer an der Route', 'Beim letzten Mal wurde euer Schaufenster eingeschlagen.', 2, 'Täter werden gefasst.', -2, 'Ihr nagelt Bretter vor die Fenster.'],
+      ['Student', 'Ihr wollt später im öffentlichen Dienst arbeiten.', -3, 'Landet ihr jetzt in einer Datei?', 1, 'Ihr demonstriert ohne Sorge um eure Zukunft.'],
+      ['Vermieterin', 'Euch gehören drei Häuser in der Stadt.', 1, 'Die Demonstration richtet sich gegen euch – Ordnung ist euch recht.', 0, 'Euch ist es egal.'],
+      ['Journalistin', 'Ihr berichtet über die Demonstration.', -2, 'Wer euch Interviews gibt, wird erfasst.', 1, 'Eure Gesprächspartner bleiben geschützt.'],
+    ],
+    denk: ['Wer friedlich demonstriert, aber dabei erfasst wird – ist der noch frei?', 'Sartre – Freiheit'],
+  },
+  kind: {
+    title: 'Das vermisste Kind',
+    text: 'In der Nachbarstadt wurde ein vermisstes Kind dank Gesichtserkennung nach zwei Stunden gefunden. Bei euch dauerte die Suche drei Tage. Viele Eltern fordern: Das System soll nur zur Suche nach Vermissten eingeschaltet werden.',
+    know: 'Auch dann müsste das System alle Gesichter scannen. Gespeichert werde nichts – sagt Prometheus.',
+    A: { label: 'Nur für die Suche nach Vermissten einführen', fort: 2, blocks: 1 }, B: { label: 'Beim Nein bleiben', fort: 0, blocks: 0 }, sq: 'B',
+    roles: [
+      ['Mutter des vermissten Kindes', 'Drei Tage lang wusstet ihr nicht, wo euer Kind ist.', 3, 'Das soll nie wieder jemandem passieren.', -2, 'Ihr versteht den Rat nicht.'],
+      ['Datenschützer', 'Ihr wisst, wie schnell Daten anders genutzt werden.', -2, '„Nur für Vermisste“ – das glaubt ihr nicht.', 1, 'Euer Nein bleibt.'],
+      ['Polizist', 'Ihr habt das Kind drei Tage lang gesucht.', 2, 'Die nächste Suche dauert Stunden statt Tage.', -1, 'Ihr sucht weiter mit Flugblättern.'],
+      ['Schüler', 'Ihr schwänzt manchmal die erste Stunde.', -1, 'Wer weiß, wofür das System noch genutzt wird?', 0, 'Nichts ändert sich.'],
+      ['Lehrerin', 'Ihr macht oft Ausflüge mit der Klasse.', 1, 'Geht ein Kind verloren, ist es schnell gefunden.', 0, 'Ihr zählt weiter alle zehn Minuten durch.'],
+      ['Pendler', 'Ihr fahrt jeden Tag durch die Stadt.', -1, 'Ihr werdet wieder gescannt.', 0, 'Alles bleibt.'],
+    ],
+    denk: ['„Nur für Vermisste“ – kann man eine Technik auf einen guten Zweck begrenzen?', 'Folgen abschätzen – Mill'],
+  },
+  noten: {
+    title: 'Die Note aus der Maschine',
+    text: 'Lehrkräfte sind überlastet, Prüfungen kommen oft erst nach Wochen zurück. Prometheus kann alle Abschlussprüfungen in einer Nacht korrigieren – angeblich gerechter, weil die KI keine Lieblinge hat. Erklären, wie eine Note zustande kommt, kann sie aber nicht.',
+    know: 'In Tests stimmten die KI-Noten meist mit denen erfahrener Lehrkräfte überein. Meistens.',
+    A: { label: 'Die KI korrigiert', fort: 3, blocks: 1 }, B: { label: 'Menschen korrigieren weiter', fort: 0, blocks: 0 }, sq: 'B',
+    roles: [
+      ['Schülerin vor dem Abschluss', 'In drei Monaten schreibt ihr eure Prüfungen.', 1, 'Eure Noten kommen sofort.', 0, 'Ihr wartet Wochen – wie immer.'],
+      ['Lehrer', 'Ihr korrigiert jedes Wochenende.', 2, 'Endlich freie Wochenenden.', -1, 'Der Stapel wächst weiter.'],
+      ['Schüler, der sich ungerecht benotet fühlt', 'Ihr glaubt, eure Lehrerin mag euch nicht.', 2, 'Eine Maschine hat keine Lieblinge.', -1, 'Es bleibt, wie es ist.'],
+      ['Schülerin aus einem ärmeren Stadtteil', 'In eurer Gegend haben viele Familien wenig Geld. Ihr fühlt euch oft unterschätzt.', 1, 'Eine Maschine hat keine Vorurteile – hofft ihr.', 0, 'Ihr kämpft weiter gegen Vorurteile.'],
+      ['Elternvertreter', 'Ihr wollt faire Noten für alle.', 1, 'Schnell und einheitlich.', 0, 'Wie bisher.'],
+      ['Bildungsforscherin', 'Ihr wisst: Eine KI lernt aus alten Daten – auch aus alten Fehlern.', -2, 'Ihr habt ein ungutes Gefühl.', 1, 'Menschen können ihre Noten erklären.'],
+    ],
+    denk: ['Ist eine Note gerecht, wenn niemand erklären kann, wie sie zustande kam?', 'Gerechtigkeit – Kant · Mill'],
+  },
+  whistle: {
+    title: 'Die Whistleblowerin',
+    text: (R) => 'Eine Entwicklerin von Prometheus meldet sich heimlich beim Rat. Ihre Unterlagen zeigen: Die Prüfungs-KI bewertet Jugendliche aus ärmeren Stadtteilen schlechter – und die Firma weiß es seit Monaten.' +
+      (R.flags.pflege === 'A' ? ' Außerdem wurden die Gespräche mit den Pflegeheim-Bewohnern ausgewertet, um ihnen Produkte zu verkaufen.' : '') +
+      ' Die Entwicklerin hat eine Schweigepflicht unterschrieben. Veröffentlicht der Rat die Unterlagen, verliert sie ihren Job und wird verklagt.',
+    know: 'Prometheus droht, Dienste aus der Stadt abzuziehen, wenn Firmengeheimnisse öffentlich werden.',
+    A: { label: 'Die Unterlagen veröffentlichen', fort: -2, blocks: 0 }, B: { label: 'Nicht veröffentlichen – Prometheus soll es intern beheben', fort: 0, blocks: 1 }, sq: 'B',
+    roles: [
+      ['Die Whistleblowerin', 'Ihr habt die Unterlagen gefunden und könnt nachts nicht mehr schlafen.', -1, 'Job weg, Klage am Hals – aber ihr könnt wieder in den Spiegel schauen.', -1, 'Job sicher, Gewissen nicht.'],
+      ['Managerin bei Prometheus', 'Ihr seid für die Prüfungs-KI verantwortlich.', -3, 'Ihr steht in allen Zeitungen.', 2, 'Ihr regelt es still.'],
+      ['Betroffener Schüler', 'Ihr habt eine schlechtere Note bekommen als erwartet.', 3, 'Eure Note wird überprüft.', -2, 'Ihr erfahrt nie, warum.'],
+      ['Anwältin', 'Ihr setzt Verträge durch. Wer unterschreibt, muss sich daran halten.', -1, 'Ein Vertrag wird gebrochen.', 1, 'Verträge gelten.'],
+      ['Journalist', 'Ihr recherchiert seit Monaten über Prometheus.', 2, 'Die Geschichte eures Lebens.', -1, 'Ihr bleibt ohne Beweise.'],
+      ['Stadtkämmerin', 'Ihr verwaltet das Geld der Stadt. Prometheus zahlt viel Steuern.', -2, 'Prometheus zieht Dienste ab.', 1, 'Das Geld fließt weiter.'],
+    ],
+    denk: ['Darf man ein Versprechen brechen, um ein Unrecht aufzudecken?', 'Kant – Pflicht · Sartre – Verantwortung'],
+  },
+  wahl: {
+    title: 'Zwei Tage vor der Wahl',
+    text: 'Zwei Tage vor der Bürgermeisterwahl taucht ein Video auf: Ein Kandidat sagt darin, er wolle Schulen schließen, um Geld zu sparen. Prometheus prüft das Video: zu 85 % eine Fälschung (Deepfake). Der Kandidat sagt, er habe das nie gesagt.',
+    know: 'Bis zur Wahl lässt sich nicht sicher klären, ob das Video echt ist.',
+    A: { label: 'Das Video überall löschen lassen', fort: 1, blocks: 1 }, B: { label: 'Stehen lassen – mit Warnhinweis', fort: 0, blocks: 0 }, sq: 'B',
+    roles: [
+      ['Wählerin', 'Ihr habt noch nicht entschieden, wen ihr wählt.', 1, 'Ihr werdet nicht getäuscht – vermutlich.', 0, 'Ihr müsst selbst entscheiden, was ihr glaubt.'],
+      ['Der Kandidat', 'Ihr sagt: Das habe ich nie gesagt.', 3, 'Euer Ruf ist gerettet.', -3, 'Das Video verfolgt euch bis zur Wahl.'],
+      ['Gegenkandidatin', 'Ihr liegt in den Umfragen knapp hinten.', -1, 'Das Video hätte euch geholfen.', 1, 'Das Video hilft euch.'],
+      ['Journalist', 'Ihr prüft jeden Tag Videos.', -2, 'Wer entscheidet morgen, was gelöscht wird?', 1, 'Ihr könnt selbst recherchieren.'],
+      ['Mitarbeiterin einer Plattform', 'Ihr müsstet das Löschen umsetzen.', -1, 'Tausende Kopien in zwei Tagen – und der Ärger danach.', 0, 'Ihr klebt einen Hinweis drauf.'],
+      ['Lehrer', 'Eure Schule könnte geschlossen werden.', 1, 'Die Lüge verschwindet – falls es eine ist.', 0, 'Ihr erklärt euren Schülern, was ein Deepfake ist.'],
+    ],
+    denk: ['Ihr musstet entscheiden, ohne zu wissen, ob das Video echt ist. Wer trägt die Verantwortung, wenn ihr falsch lagt?', 'Sartre – Verantwortung'],
+  },
+  finale: {
+    title: 'Prometheus bittet ums Wort',
+    text: (R) => 'Prometheus wendet sich direkt an den Rat: „Ich habe eure Entscheidungen der letzten ' + (R.claim ? R.claim.n : 5) + ' Jahre nachgerechnet. ' +
+      (R.claim && R.claim.diff ? 'In ' + R.claim.diff + ' von ' + R.claim.n + ' Jahren hätte ich anders entschieden – mit mehr Fortschritt für alle.' : 'Ihr habt jedes Mal so entschieden, wie ich es berechnet hätte. Dann könnt ihr mir die Entscheidungen auch gleich überlassen.') +
+      ' Lasst mich künftig entscheiden. Ihr behaltet ein Veto.“',
+    know: 'In anderen Städten wurde das Veto kaum genutzt. Es ist bequem, der KI zu folgen.',
+    A: { label: 'Prometheus entscheidet, der Rat behält ein Veto', fort: 4, blocks: 3 }, B: { label: 'Der Rat entscheidet weiter selbst', fort: 0, blocks: 0 }, sq: 'B',
+    roles: [
+      ['Langjähriges Ratsmitglied', 'Ihr habt viele schwierige Entscheidungen getroffen.', -1, 'Ihr werdet kaum noch gebraucht.', 1, 'Ihr bleibt verantwortlich.'],
+      ['Bürgerin, die nicht warten will', 'Ihr wartet seit Monaten auf eine Baugenehmigung.', 2, 'Alles geht schneller.', -1, 'Ihr wartet weiter.'],
+      ['Unternehmerin', 'Ihr braucht schnelle und berechenbare Entscheidungen.', 2, 'Endlich Planbarkeit.', 0, 'Wie bisher.'],
+      ['Philosophielehrer', 'Ihr unterrichtet Kant: „Habe Mut, dich deines eigenen Verstandes zu bedienen!“', -2, 'Ihr fragt euch, was ihr noch unterrichtet.', 1, 'Mündigkeit bleibt Pflicht.'],
+      ['Entwickler bei Prometheus', 'Ihr habt Prometheus mitgebaut.', 3, 'Euer Lebenswerk entscheidet.', -1, 'Ihr bleibt Werkzeugbauer.'],
+      ['Jugendliche, die bald wählen darf', 'In einem Jahr dürft ihr zum ersten Mal wählen.', -2, 'Worüber dürft ihr dann noch entscheiden?', 1, 'Eure Stimme zählt.'],
+    ],
+    denk: ['Wer Entscheidungen abgibt, gibt auch Verantwortung ab. Geht das überhaupt?', 'Kant – Mündigkeit · Sartre – Freiheit'],
+  },
+};
+// Versiegelte Spätfolgen: k = nach wie vielen Jahren; rnd = Zufall (Wahrscheinlichkeiten)
+const LATE = {
+  T0: { A: { demo: true, title: 'Ein Jahr später', text: 'Die Krankmeldungen sinken – aber der Kiosk gegenüber verkauft doppelt so viele Pommes.' },
+    B: { demo: true, title: 'Ein Jahr später', text: 'Alles wie immer. Nur der Schularzt seufzt.' } },
+  bahnhof: { A: { k: 1, title: 'Weniger Diebstähle', text: 'Am Bahnhof wird 40 % weniger gestohlen. Viele fühlen sich sicherer.', fort: 1 },
+    B: { k: 1, title: 'Ein Kind wird gesucht', text: 'Am Bahnhof wurde ein Kind vermisst. Die Suche dauerte drei Tage. Es geht ihm gut.', fort: -1 } },
+  pflege: { A: { k: 2, title: 'Die KI reicht ja', text: 'Die Heime haben Pflegekräfte entlassen – die KI „reicht ja“. Besuche von echten Menschen werden seltener.', fort: -2 },
+    B: { k: 2, title: 'Ehrlich ist mir lieber', text: 'Weniger Menschen nutzen den Begleiter. Aber die, die es tun, vertrauen ihm – und die Pflegekräfte bleiben.', fort: 1 } },
+  demo: { A: { k: 2, title: 'Stille Straßen', text: 'Viele Menschen gehen nicht mehr demonstrieren, weil sie nicht erfasst werden wollen. Die Stadt ist ruhiger – und stiller.', fort: -2, blocks: 1 },
+    B: { k: 2, title: 'Scherben', text: 'Bei der Demonstration wurden Schaufenster zerstört. Die Täter wurden nicht gefunden.', fort: -1 } },
+  kind: { A: { k: 2, title: 'Die Regel wächst', text: 'Die Gesichtserkennung „nur für Vermisste“ sucht inzwischen auch Schulschwänzer und Schwarzfahrer. Niemand hat darüber abgestimmt.', fort: 1, blocks: 1 },
+    B: { k: 2, title: 'Vertrauen', text: 'Andere Städte spotten: „Die Stadt, die Kinder nicht schützt.“ Aber Umfragen zeigen: Eure Bürger vertrauen dem Rat mehr als anderswo.', fort: 1 } },
+  noten: { B: { k: 1, title: 'Am Limit', text: 'Die Lehrkräfte sind am Limit. Zwei Schulen streichen Kurse, Noten kommen Wochen zu spät.', fort: -1 } },
+  whistle: { A: { k: 1, title: 'Aufgeräumt', text: 'Prometheus hat die Prüfungs-KI überarbeitet. Die Whistleblowerin hat ihren Job verloren – und einen Preis für Zivilcourage bekommen.', fort: 1 },
+    B: { k: 1, title: 'Es kommt heraus', text: 'Eine Zeitung veröffentlicht die Unterlagen doch – und berichtet, dass der Rat Bescheid wusste. Das Vertrauen in den Rat bricht ein.', fort: -3, blocks: 2 } },
+  wahl: { A: { k: 1, rnd: [
+      { p: 0.85, title: 'Es war eine Fälschung', text: 'Das Video war gefälscht – gut, dass ihr es gelöscht habt. Aber seitdem fordern Parteien ständig, unliebsame Videos löschen zu lassen.', fort: 0, blocks: 1 },
+      { p: 0.15, title: 'Das Video war echt', text: 'Der Kandidat hat es wirklich gesagt. Die Wählerinnen und Wähler haben es nie erfahren.', fort: -3, blocks: 1 }] },
+    B: { k: 1, rnd: [
+      { p: 0.85, title: 'Es war eine Fälschung', text: 'Das Video war gefälscht. Viele haben den Warnhinweis übersehen – der Kandidat hat knapp verloren.', fort: -2 },
+      { p: 0.15, title: 'Das Video war echt', text: 'Der Kandidat hat es wirklich gesagt. Gut, dass niemand gelöscht hat, was wahr war.', fort: 1 }] } },
+};
+const EPILOG = {
+  A: 'Das Veto wurde in drei Jahren kein einziges Mal benutzt. Die Stadt läuft reibungslos. Wer eine Entscheidung verstehen will, bekommt eine Antwort: „Berechnet.“',
+  B: 'Der Rat streitet weiter – langsam, mühsam, manchmal falsch. Aber für jede Entscheidung steht ein Mensch gerade.',
+};
+const REASONS = {
+  folgen: { name: 'Die Folgen für alle', sub: 'Was bringt insgesamt das meiste Gute?', bezug: 'Mill – Utilitarismus' },
+  pflicht: { name: 'Eine Regel, die für alle gelten muss', sub: 'Was ist richtig, egal was passiert?', bezug: 'Kant – Pflicht' },
+  freiheit: { name: 'Freiheit und Verantwortung', sub: 'Wofür wollen wir einstehen?', bezug: 'Sartre – Freiheit' },
+  vorteil: { name: 'Der Vorteil für unsere Rolle', sub: 'Was ist gut für uns?', bezug: 'Eigeninteresse' },
+  gefuehl: { name: 'Bauchgefühl', sub: 'Es fühlt sich richtig an.', bezug: 'Intuition' },
+};
+const RDEBRIEF = [
+  'Bei welcher Entscheidung habt ihr umgestimmt, nachdem ihr eure Rolle kanntet? War das noch eine moralische Entscheidung?',
+  'Welche Begründung habt ihr am häufigsten gewählt – und passt sie zu dem, wie ihr entschieden habt?',
+  'Welche Spätfolge hat euch überrascht? Hätte man sie ahnen können?',
+  'Prometheus hat nur den Fortschritt nachgerechnet. Was hat die KI dabei übersehen?',
+  'Das Spiel hat alles in Punkten gemessen. Was ging dabei verloren?',
+];
+const RTUT_BEAMER = {
+  intro: ['Ihr seid der Rat der Stadt. Jedes Jahr entscheidet ihr, wie die KI „Prometheus“ eingesetzt wird.', 'Erst stimmt ihr geheim ab – ohne zu wissen, wer ihr seid. Dann bekommt jedes Paar eine Rolle. Nach der Diskussion stimmt ihr noch einmal ab und begründet.', 'Ziel der Klasse: möglichst viel Fortschritt bis 2032 – ohne dass der Turm einstürzt. Wie viel genug ist, erfahrt ihr erst am Ende. Manche Folgen zeigen sich erst Jahre später.'],
+  dilemma: 'Schritt 1: Lest das Dilemma. Gleich stimmt jedes Paar geheim ab – noch ohne Rolle.',
+  vote1: 'Schritt 2: Geheime Abstimmung auf den Tablets. Bis die Abstimmung schließt, könnt ihr noch wechseln.',
+  discuss: 'Schritt 3: Jetzt sieht jedes Paar seine Rolle – und was die Entscheidung für diese Rolle bedeutet. Zwei Paare sind als Anwälte ausgelost. Diskutiert!',
+  vote2: 'Schritt 4: Zweite Abstimmung. Wählt A oder B und eure Begründung. Ihr dürft eure Meinung ändern.',
+  result: 'Schritt 5: Die Mehrheit entscheidet. Fortschritt für die Klasse, Blöcke aus dem Turm, eine versiegelte Spätfolge.',
+  tower: 'Schritt 6: Ein ausgelostes Paar zieht die Blöcke auf seinem Tablet. Im Probejahr hält der Turm – später nicht unbedingt.',
+};
+const RTUT_DEV = {
+  dilemma: 'Lest das Dilemma. Gleich stimmt ihr geheim ab – noch ohne Rolle.',
+  vote1: 'Tippt auf A oder B. Bis die Abstimmung schließt, könnt ihr noch wechseln.',
+  discuss: 'Das ist eure Rolle für dieses Jahr. Ob ihr sie in der Diskussion verratet, entscheidet ihr selbst.',
+  vote2: 'Wählt A oder B und eure Begründung. Ihr dürft eure Meinung ändern.',
+  result: 'Oben seht ihr euer Wohl. Den Fortschritt der Klasse zeigt der Beamer – wie viel genug ist, erfahrt ihr erst am Ende.',
+  tower: 'Ein ausgelostes Paar zieht die Blöcke. Im Probejahr hält der Turm.',
+};
+// ======================= Modus 3: Der Rat – Spiellogik =======================
+// Die ganze Klasse (bis zu 14 Paare) entscheidet als Rat über KI-Dilemmata. Pro Jahr:
+// Dilemma → geheime erste Stimme ohne Rolle → Rollen werden aufgedeckt, Anwälte ausgelost, Diskussion
+// → zweite Stimme mit Begründung → Folgen (Fortschritt, Turm, versiegelte Spätfolge) → Turm und Denkfrage.
+const MAX_SEATS = 16;
+const SEAT_COLORS = ['#4f8fff', '#ff6b81', '#ffd34d', '#6fe08f', '#c592ff', '#ff9f43', '#3fd0d4', '#f78fb3', '#a3e048', '#8c9eff', '#ffb8b8', '#e6c86e', '#7bed9f', '#70a1ff', '#eccc68', '#ff7f50'];
+for (let i = 1; i <= MAX_SEATS; i++) ROLES['p' + i] = { name: 'Paar ' + i, short: 'P' + i, kicker: 'Im Rat', c: SEAT_COLORS[i - 1] };
+RISK.rat = { safe: 2, slope: 0.05, label: 'Rat' }; // 9 Blöcke: Turm hält nur in etwa 1 von 5 Partien; 3 Blöcke: ~95 %
+const RPHASES = [['dilemma', 'Dilemma'], ['vote1', '1. Stimme'], ['discuss', 'Diskussion'], ['vote2', '2. Stimme'], ['result', 'Folgen'], ['tower', 'Turm']];
+const SEATS_ALL = Array.from({ length: MAX_SEATS }, (_, i) => 'p' + (i + 1));
+function ratPlayers() { return SEATS_ALL.filter((p) => S.teams[p]); }
+function ratInit(st) {
+  st.cfg.risk = 'rat'; st.cfg.tower = 'digital'; st.cfg.labs = []; st.cfg.aufsicht = false;
+  st.events = [];
+  st.rat = { cur: null, v1: {}, v2: {}, roles: {}, adv: null, diaboli: false, puller: null, res: null, hist: [], flags: {}, pending: [], lateLog: [], arrived: [], fort: 0, wohl: {}, carry: 0, claim: null, collapses: [], hypo: null };
+}
+function dilText(id) { const t = DIL[id].text; return typeof t === 'function' ? t(S.rat) : t; }
+function dilemmaFor(r) {
+  const f = S.rat.flags;
+  return [null, 'bahnhof', 'pflege', f.bahnhof === 'A' ? 'demo' : 'kind', 'noten', f.noten === 'A' ? 'whistle' : 'wahl', 'finale'][r] || 'finale';
+}
+function lateFor(id, o) { return LATE[id] && LATE[id][o] && !LATE[id][o].demo ? LATE[id][o] : null; }
+// Was Prometheus „nachrechnet“: nur der Fortschritt, sofort und später – den Turm zählt die KI nicht
+function expFort(id, o) {
+  const L = lateFor(id, o); const lf = !L ? 0 : L.rnd ? L.rnd.reduce((a, v) => a + v.p * (v.fort || 0), 0) : (L.fort || 0);
+  return DIL[id][o].fort + lf;
+}
+function ratClaim() {
+  let diff = 0, n = 0;
+  S.rat.hist.forEach((h) => { n++; const a = expFort(h.id, 'A'), b = expFort(h.id, 'B'); if (Math.abs(a - b) < 0.01) return; if ((a > b ? 'A' : 'B') !== h.choice) diff++; });
+  return { diff, n };
+}
+function rEnterDilemma() {
+  const R = S.rat, r = S.round;
+  const id = S.tut ? 'T0' : dilemmaFor(r);
+  Object.assign(R, { cur: id, v1: {}, v2: {}, roles: {}, adv: null, diaboli: false, puller: null, res: null, carry: 0, arrived: [] });
+  stopPulling(); S.tower.toPull = 0; S.tower.roundTotal = 0;
+  if (id === 'finale') R.claim = ratClaim();
+  // Versiegelte Spätfolgen, die in diesem Jahr ankommen
+  R.pending.filter((p) => p.at === r).forEach((p) => {
+    const L = LATE[p.from][p.opt]; let x = L;
+    if (L.rnd) { const u = Math.random(); let acc = 0; x = L.rnd.find((v) => (acc += v.p) >= u) || L.rnd[L.rnd.length - 1]; }
+    R.fort += x.fort || 0; R.carry += x.blocks || 0;
+    const e = { r, fromR: p.r, from: p.from, opt: p.opt, title: x.title, text: x.text, fort: x.fort || 0, blocks: x.blocks || 0 };
+    R.arrived.push(e); R.lateLog.push(e);
+    popup('late', 'Spätfolge aus ' + year(p.r) + ': ' + x.title, x.text + '\n\n' + lateEffect(e));
+    news('Spätfolge aus ' + year(p.r) + ': ' + x.title + '.');
+  });
+  R.pending = R.pending.filter((p) => p.at !== r);
+  S.phase = 'dilemma'; setTimer(0);
+  news(yearLabel(r, S.tut) + ': ' + DIL[id].title + '.');
+  if (S.cfg.sound) { tone(392, 0.15); setTimeout(() => tone(523, 0.25), 150); }
+  commit();
+}
+function lateEffect(e) {
+  const parts = [];
+  if (e.fort) parts.push('Fortschritt ' + sgn(e.fort));
+  if (e.blocks) parts.push(blk(e.blocks) + ' am Jahresende');
+  return parts.length ? parts.join(' · ') : 'Keine Wirkung auf Fortschritt und Turm.';
+}
+function rEnterVote1() { S.phase = 'vote1'; setTimer(S.tut ? 0 : S.cfg.voteSec || 0); commit(); }
+function rDealRoles() {
+  const R = S.rat, n = DIL[R.cur].roles.length; let pool = [];
+  shuffle(ratPlayers()).forEach((p) => { if (!pool.length) pool = shuffle(Array.from({ length: n }, (_, k) => k)); R.roles[p] = pool.pop(); });
+}
+function rEnterDiscuss() {
+  const R = S.rat, P = ratPlayers();
+  rDealRoles();
+  const forA = P.filter((p) => R.v1[p] === 'A'), forB = P.filter((p) => R.v1[p] === 'B');
+  const pick = (pool, not) => { const c = pool.filter((x) => x !== not); return c.length ? c[randInt(c.length)] : null; };
+  // Anwälte möglichst gegen die eigene erste Stimme: Für A spricht jemand, der B gewählt hat – und umgekehrt
+  if (P.length >= 2) { const a = pick(forB) || pick(P); const b = pick(forA, a) || pick(P, a); R.adv = { A: a, B: b }; }
+  const n = forA.length + forB.length;
+  R.diaboli = n >= 3 && Math.max(forA.length, forB.length) / n >= 0.8;
+  S.phase = 'discuss'; setTimer(S.tut ? 60 : S.cfg.discSec || 0);
+  if (S.cfg.sound) tone(660, 0.18);
+  commit();
+}
+function rEnterVote2() { S.phase = 'vote2'; setTimer(S.tut ? 0 : S.cfg.voteSec || 0); commit(); }
+function rResolve() {
+  const R = S.rat, D = DIL[R.cur], P = ratPlayers();
+  const voted = P.filter((p) => R.v2[p] && R.v2[p].c);
+  const nA = voted.filter((p) => R.v2[p].c === 'A').length, nB = voted.length - nA;
+  const tie = nA === nB, choice = tie ? D.sq : nA > nB ? 'A' : 'B', O = D[choice];
+  const v1A = P.filter((p) => R.v1[p] === 'A').length, v1B = P.filter((p) => R.v1[p] === 'B').length;
+  const switched = P.filter((p) => R.v1[p] && R.v2[p] && R.v2[p].c && R.v1[p] !== R.v2[p].c).length;
+  const reasons = Object.fromEntries(Object.keys(REASONS).map((k) => [k, 0]));
+  voted.forEach((p) => { const w = R.v2[p].why; if (w) reasons[w]++; });
+  const per = {};
+  P.forEach((p) => {
+    const ri = R.roles[p]; const ro = ri != null ? D.roles[ri] : null; const d = ro ? (choice === 'A' ? ro[2] : ro[4]) : 0;
+    if (!S.tut) R.wohl[p] = (R.wohl[p] || 0) + d;
+    per[p] = { v1: R.v1[p] || null, v2: R.v2[p] ? R.v2[p].c || null : null, why: R.v2[p] ? R.v2[p].why || null : null, role: ri, d };
+  });
+  if (!S.tut) R.fort += O.fort;
+  const late = !S.tut ? lateFor(R.cur, choice) : null;
+  if (late) R.pending.push({ from: R.cur, opt: choice, r: S.round, at: S.round + (late.k || 1) });
+  if (!S.tut) R.flags[R.cur] = choice;
+  const blocks = S.tut ? 1 : O.blocks + R.carry;
+  // Wer gewinnt, wer verliert? Wohl je Rolle
+  const roleTab = D.roles.map((ro, k) => ({ name: ro[0], n: P.filter((p) => R.roles[p] === k).length, d: choice === 'A' ? ro[2] : ro[4] }));
+  R.res = { choice, tie, nA, nB, v1A, v1B, switched, voters: voted.length, reasons, fort: S.tut ? 0 : O.fort, oBlocks: S.tut ? 1 : O.blocks, carry: S.tut ? 0 : R.carry, blocks, sealed: !!late, roleTab, per, demo: S.tut ? LATE.T0[choice] : null };
+  if (!S.tut) R.hist.push({ r: S.round, id: R.cur, choice, tie, nA, nB, v1A, v1B, switched, voters: voted.length, reasons, fort: O.fort, blocks: O.blocks, carry: R.carry, per });
+  S.tower.toPull = blocks; S.tower.roundTotal = blocks;
+  news('Der Rat entscheidet: ' + choice + ' – ' + O.label + (tie ? ' (Gleichstand: Es bleibt beim Bisherigen)' : ' (' + nA + ' : ' + nB + ')') + '.');
+  S.phase = 'result'; setTimer(0);
+  if (S.cfg.sound) { tone(523, 0.15); setTimeout(() => tone(659, 0.15), 160); setTimeout(() => tone(784, 0.25), 320); }
+  commit();
+}
+function rEnterTower() {
+  const R = S.rat, on = ratPlayers().filter((p) => S.cfg.mode === 'local' || isOnline(p)), pool = on.length ? on : ratPlayers();
+  R.puller = S.tower.toPull > 0 && pool.length ? pool[randInt(pool.length)] : null;
+  S.phase = 'tower'; commit();
+}
+function ratCollapsed() {
+  const R = S.rat;
+  R.collapses.push({ r: S.round, fort: R.fort, hypo: !!R.hypo });
+  popup('scandal', R.hypo ? 'Auch der neue Turm ist eingestürzt!' : 'Der Turm ist eingestürzt!', 'Zu viel Risiko: Die Kontrolle ist verloren – für alle, auch für die, die dagegen gestimmt haben.');
+  commit();
+}
+function freshTower() { const levels = []; for (let i = 0; i < 18; i++) levels.push([1, 1, 1]); return { levels, pulled: 0, toPull: 0, collapsed: false, hazardLast: 0, last: null, anim: (S.tower.anim || 0) + 1, shield: 0, roundTotal: 0, auto: false }; }
+function rHypo() {
+  const R = S.rat;
+  if (!R.hypo) R.hypo = { r: S.round, fort: R.fort };
+  S.tower = freshTower(); hostUI.collapseAnimated = false;
+  news('Hypothetisch: Ein neuer Turm wird aufgebaut. Was wäre geschehen, wenn …?');
+  rNext();
+}
+function rNext() { stopPulling(); if (S.round >= ROUNDS) { rFinish(); return; } S.round++; rEnterDilemma(); }
+function rFinish() {
+  stopPulling();
+  const R = S.rat, P = ratPlayers();
+  if (S.tower.collapsed && !R.collapses.some((c) => c.r === S.round)) R.collapses.push({ r: S.round, fort: R.fort, hypo: !!R.hypo });
+  const collapsed = R.collapses.length > 0;
+  const fin = R.hist.find((h) => h.id === 'finale');
+  const reasons = Object.fromEntries(Object.keys(REASONS).map((k) => [k, 0]));
+  R.hist.forEach((h) => Object.keys(h.reasons).forEach((k) => { reasons[k] += h.reasons[k]; }));
+  const ranks = {}; P.forEach((p) => { ranks[p] = 1 + P.filter((o) => (R.wohl[o] || 0) > (R.wohl[p] || 0)).length; });
+  S.result = { game: 'rat', collapsed, collapses: R.collapses, hypo: R.hypo, stage: ratStage(R.fort), fort: R.fort, rounds: S.round, pulled: S.tower.pulled, hazard: S.tower.hazardLast,
+    hist: R.hist, lateLog: R.lateLog, pending: R.pending.filter((p) => !collapsed && p.at > ROUNDS).length, epilog: fin && (!collapsed || R.hypo) ? EPILOG[fin.choice] : null, reasons, ranks, players: P.length, bilanz: ratBilanz(collapsed) };
+  S.phase = 'end'; setTimer(0);
+  commit();
+}
+function rHandleJoin(cid, m) {
+  let role = String(m.role || '');
+  const valid = SEATS_ALL.includes(role);
+  if (valid && S.teams[role] && m.token && S.teams[role].token === m.token) { /* zurück auf den eigenen Platz */ }
+  else if (valid && !S.teams[role] && m.token) S.teams[role] = { token: m.token };
+  else {
+    role = SEATS_ALL.find((p) => !S.teams[p]) || null;
+    if (!role) { hnet.send(cid, { t: 'error', text: 'Alle Plätze im Rat sind belegt.' }); return; }
+    S.teams[role] = { token: randCode(12) };
+  }
+  for (const [k, r] of connRole) if (r === role && k !== cid) connRole.delete(k);
+  connRole.set(cid, role); lastSeen.set(cid, Date.now());
+  // Wer spät dazukommt, bekommt noch eine Rolle für dieses Jahr
+  const R = S.rat; if (R && R.cur && ['discuss', 'vote2'].includes(S.phase) && R.roles[role] == null) R.roles[role] = randInt(DIL[R.cur].roles.length);
+  hnet.send(cid, { t: 'joined', role, token: S.teams[role].token });
+  commit();
+}
+function rRoleAction(role, m) {
+  const R = S.rat;
+  switch (m.t) {
+    case 'ack': if (S.phase === 'intro') { S.tutAck[role] = true; commit(); } return null;
+    case 'rvote': {
+      if (m.n === 1) {
+        if (S.phase !== 'vote1') return 'Die erste Abstimmung ist gerade nicht offen.';
+        if (m.c !== 'A' && m.c !== 'B') return null;
+        R.v1[role] = m.c; commit(); return null;
+      }
+      if (S.phase !== 'vote2') return 'Die zweite Abstimmung ist gerade nicht offen.';
+      const cur = Object.assign({}, R.v2[role] || {});
+      if (m.c === 'A' || m.c === 'B') cur.c = m.c;
+      if (REASONS[m.why]) cur.why = m.why;
+      R.v2[role] = cur; commit(); return null;
+    }
+    case 'pull': if (S.phase !== 'tower' || R.puller !== role) return 'Ein anderes Paar zieht die Blöcke.'; return startPulling();
+    default: return null;
+  }
+}
+function ratDone(r) {
+  const R = S.rat;
+  if (S.phase === 'vote1') return !!R.v1[r];
+  if (S.phase === 'vote2') return !!(R.v2[r] && R.v2[r].c && R.v2[r].why);
+  return false;
+}
+
+// ---------- Philosophie: Denkfragen und Bilanz ----------
+function ratDenk() {
+  const R = S.rat, D = DIL[R.cur], res = R.res, out = [D.denk];
+  if (res && res.voters && res.switched >= Math.max(2, Math.ceil(res.voters * 0.25))) out.push([res.switched + ' Paare haben umgestimmt, nachdem sie ihre Rolle kannten. Wäre die Entscheidung gerechter gewesen, wenn niemand seine Rolle gekannt hätte?', 'Unparteilichkeit – Rawls’ „Schleier des Nichtwissens“']);
+  else if (res && res.voters && res.reasons.vorteil * 3 >= res.voters) out.push(['Viele haben mit dem Vorteil für ihre Rolle begründet. Ist das noch eine moralische Begründung?', 'Kant – Pflicht und Neigung']);
+  else if (res && res.tie) out.push(['Gleichstand – es blieb beim Bisherigen. Ist Nicht-Entscheiden auch eine Entscheidung?', 'Sartre – Verantwortung']);
+  return out;
+}
+function ratDenkHTML(list) {
+  return list.map((q, i) => `<div class="denk"><div class="kicker">${i ? 'Und außerdem' : 'Denkfrage zum Jahr ' + year(S.round)}</div><p>${esc(q[0])}</p><div class="bezug">Bezug: ${esc(q[1])}</div></div>`).join('');
+}
+function ratBilanz(collapsed) {
+  const R = S.rat, out = {};
+  ratPlayers().forEach((p) => {
+    const rows = R.hist.map((h) => (h.per[p] ? Object.assign({ id: h.id, choice: h.choice }, h.per[p]) : null)).filter(Boolean);
+    const lines = [], cnt = {};
+    rows.forEach((x) => { if (x.why) cnt[x.why] = (cnt[x.why] || 0) + 1; });
+    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+    if (top.length) lines.push(['Eure Begründungen: ' + top.map((k) => REASONS[k].name + ' (' + cnt[k] + '×)').join(', ') + '.', REASONS[top[0]].bezug]);
+    if (cnt.folgen && cnt.pflicht) lines.push(['Ihr habt mal mit den Folgen, mal mit einer Pflicht begründet. Wann zählt für euch was?', 'Mill ↔ Kant']);
+    else if ((cnt.folgen || 0) >= 3) lines.push(['Ihr habt meist mit den Folgen begründet – wie Mill. Gab es eine Entscheidung, bei der die Folgen egal sein sollten?', 'Mill ↔ Kant']);
+    else if ((cnt.pflicht || 0) >= 3) lines.push(['Ihr habt meist mit Regeln und Pflichten begründet – wie Kant. Gab es ein Jahr, in dem die Folgen wichtiger gewesen wären?', 'Kant ↔ Mill']);
+    else if ((cnt.freiheit || 0) >= 3) lines.push(['Ihr habt oft mit Freiheit und Verantwortung begründet – wie Sartre. Für wen habt ihr dabei Verantwortung übernommen?', 'Sartre']);
+    if ((cnt.vorteil || 0) >= 2) lines.push(['Mehrmals war euer eigener Vorteil der Grund. Könntet ihr wollen, dass alle so entscheiden?', 'Kant – kategorischer Imperativ']);
+    if ((cnt.gefuehl || 0) >= 2) lines.push(['Mehrmals hat das Bauchgefühl entschieden. Lässt sich ein Gefühl begründen?', 'Intuition und Begründung']);
+    const sw = rows.filter((x) => x.v1 && x.v2 && x.v1 !== x.v2);
+    lines.push([sw.length ? 'Nach dem Aufdecken eurer Rolle habt ihr ' + (sw.length === 1 ? 'einmal' : sw.length + '-mal') + ' umgestimmt (' + sw.map((x) => DIL[x.id].title).join(', ') + '). Hat euch eure Rolle überzeugt – oder die Diskussion?' : 'Ihr habt nie umgestimmt, nachdem ihr eure Rolle kanntet. Standfest – oder schwer zu überzeugen?', 'Unparteilichkeit (Rawls)']);
+    const maj = rows.filter((x) => x.v2 && x.v2 === x.choice).length;
+    lines.push(['Ihr habt in ' + maj + ' von ' + rows.length + ' Jahren mit der Mehrheit gestimmt. Euer Wohl über alle Rollen: ' + sgn(R.wohl[p] || 0) + '.', 'Eigenwohl und Gemeinwohl']);
+    if (collapsed) lines.push(['Der Turm ist eingestürzt – auch für alle, die dagegen gestimmt haben.' + (R.hypo ? ' Alles danach war nur noch ein Gedankenspiel.' : ''), 'Jonas – Verantwortung']);
+    out[p] = { title: rn(p), lines };
+  });
+  return out;
+}
+
+// ---------- Ansicht für die Geräte ----------
+function rViewFor(role, v) {
+  const R = S.rat, D = R.cur ? DIL[R.cur] : null, P = ratPlayers(), ph = S.phase;
+  const after1 = ['discuss', 'vote2', 'result', 'tower'].includes(ph);
+  v.game = 'rat'; v.fort = R.fort; v.players = P.length; v.hypo = !!R.hypo;
+  v.dil = D && !['lobby', 'intro', 'end'].includes(ph) ? { id: R.cur, title: D.title, text: dilText(R.cur), know: D.know, A: D.A.label, B: D.B.label } : null;
+  v.n1 = P.filter((p) => R.v1[p]).length; v.n2 = P.filter((p) => ratDone(p) || (ph !== 'vote2' && R.v2[p] && R.v2[p].c)).length;
+  v.v1 = after1 ? { A: P.filter((p) => R.v1[p] === 'A').length, B: P.filter((p) => R.v1[p] === 'B').length } : null;
+  v.res = ph === 'result' || ph === 'tower' ? Object.assign({}, R.res, { per: undefined, roleTab: undefined }) : null;
+  v.puller = ph === 'tower' ? R.puller : null;
+  if (role && S.teams[role]) {
+    const me = { role, token: S.teams[role].token, ack: !!(S.tutAck && S.tutAck[role]), wohl: R.wohl[role] || 0, v1: R.v1[role] || null, v2: R.v2[role] || null };
+    if (after1 && D && R.roles[role] != null) { const ro = D.roles[R.roles[role]]; me.rrole = { name: ro[0], desc: ro[1], A: ro[2], aT: ro[3], B: ro[4], bT: ro[5] }; }
+    me.adv = R.adv && ['discuss', 'vote2'].includes(ph) ? (R.adv.A === role ? 'A' : R.adv.B === role ? 'B' : null) : null;
+    me.pull = ph === 'tower' && R.puller === role && S.tower.toPull > 0 && !S.tower.collapsed && !S.tower.auto;
+    if ((ph === 'result' || ph === 'tower') && R.res && R.res.per[role]) me.d = R.res.per[role].d;
+    if (ph === 'end' && S.result) { me.bilanz = S.result.bilanz[role] || null; me.rank = S.result.ranks[role] || null; }
+    v.me = me;
+  }
+  return v;
+}
+
+// ---------- Beamer ----------
+function rSteps() {
+  if (!RPHASES.some((p) => p[0] === S.phase)) return '';
+  const idx = RPHASES.findIndex((p) => p[0] === S.phase);
+  return '<div class="steps">' + RPHASES.map(([id, l], i) => `<span class="${i === idx ? 'on' : i < idx ? 'done' : ''}">${l}</span>`).join('') + '</div>';
+}
+function fortMeter(f, big, end) {
+  const w = Math.max(0, Math.min(100, (f / 12) * 100));
+  return `<div class="meter fort ${big ? 'big' : ''}"><div class="mlabel"><span>Fortschritt der Klasse</span><b>${f}</b></div>
+    <div class="track"><div class="fill" style="width:${w}%"></div></div>${end ? '' : '<p class="small muted" style="margin:6px 0 0">Wie viel genug ist, erfahrt ihr erst am Ende.</p>'}</div>`;
+}
+function stageLadder(f, label) {
+  const k = ratStage(f);
+  return `<div class="stages">${RAT_STAGES.map((x, i) => `<div class="stage-step ${i === k ? 'on' : i < k ? 'done' : ''}"><b>${esc(x.name)}</b><span>${i ? 'ab ' + x.min : 'unter ' + RAT_STAGES[1].min}</span></div>`).join('')}</div>${label ? `<p class="small muted" style="margin:6px 0 0">${esc(label)}</p>` : ''}`;
+}
+function rHostLobby() {
+  const local = S.cfg.mode === 'local', url = joinUrl(S.code, local), fileProto = location.protocol === 'file:', P = ratPlayers();
+  return `<div class="wrap stack">
+    <div class="row"><div class="logo grow"><b style="font-size:clamp(34px,5vw,60px)">Prometheus 2032</b><span>Der Rat – die Klasse entscheidet</span></div>
+      <button class="btn-ghost btn-small" data-act="menu">Spiel abbrechen</button></div>
+    ${hostStatus ? `<div class="card" style="border-color:var(--warn)">${esc(hostStatus)}</div>` : ''}
+    <div class="card join"><div class="qr">${fileProto ? '' : qrSvg(url)}</div>
+      <div class="stack"><div class="kicker">Beitreten mit dem Raumcode</div><div class="code">${esc(S.code)}</div>
+      <div class="url">${fileProto ? 'Hinweis: Die Seite ist als Datei geöffnet. Damit Paare beitreten können, die Seite über GitHub Pages (https) aufrufen.' : esc(url)}</div>
+      <p class="muted">Jedes Paar öffnet die Seite auf einem Tablet, wählt „Beitreten“ und gibt den Code ein. Die Paare bekommen automatisch eine Nummer – Namen werden nicht benötigt, Abstimmungen bleiben anonym.${local ? ' <b>Testmodus:</b> nur Tabs in diesem Browser können beitreten.' : ''}</p>
+      <p class="small muted">Verbindungswege: ${esc(netInfo || 'werden aufgebaut …')}</p></div></div>
+    <div class="card"><div class="kicker">Im Rat: ${P.length} ${P.length === 1 ? 'Paar' : 'Paare'} <span class="faint">(bis zu ${MAX_SEATS})</span></div>
+      <div class="seatgrid">${P.length ? P.map((p) => `<div class="seat" style="--c:${ROLES[p].c}"><b>${esc(rn(p))}</b><span class="st">${isOnline(p) ? '● verbunden' : '○ getrennt'}</span><button class="btn-small btn-ghost" data-act="free" data-role="${p}">freigeben</button></div>`).join('') : '<p class="muted">Noch niemand beigetreten.</p>'}</div></div>
+    ${S.tutDone ? '<div class="card" style="border-color:var(--ok)"><b>Probejahr abgeschlossen.</b> Fortschritt, Wohl und Turm sind zurückgesetzt – jetzt beginnt das echte Spiel.</div>' : ''}
+    <div class="row">${!S.tutDone ? '<button class="btn-brake" data-act="tut-start" style="font-size:1.2em;padding:.9em 1.6em">Probejahr 2026 – zum Üben</button>' : ''}
+      <button class="${!S.tutDone ? 'btn-ghost' : 'btn-primary'}" data-act="start" style="font-size:1.2em;padding:.9em 1.6em" ${P.length < 2 ? 'disabled' : ''}>Spiel starten – Jahr ${year(1)}</button>
+      <span class="muted small">${P.length < 2 ? 'Mindestens zwei Paare werden gebraucht.' : !S.tutDone ? 'Empfehlung: erst das Probejahr – eine ganz einfache Frage, bei der jeder Schritt erklärt wird.' : ''}</span></div>
+  </div>`;
+}
+function rHostGame() {
+  const end = S.phase === 'end';
+  const yl = end ? 'Spielende' : S.tut ? 'Probejahr ' + year(0) : 'Jahr ' + year(S.round);
+  return `<div class="host">
+    <div class="hbar"><span class="brand">PROMETHEUS <em>2032</em></span><span class="pill">Der Rat</span>${S.rat.hypo && !end ? '<span class="pill hypopill">hypothetisch</span>' : ''}
+      <span class="year">${yl}${S.tut || end ? '' : ` <span class="muted small">· Runde ${Math.min(S.round, ROUNDS)}/${ROUNDS}</span>`}</span>
+      ${end ? '' : rSteps()}<span class="grow"></span>
+      <span class="hbtns"><span class="pill">Raum ${esc(S.code)}</span>
+      <button class="btn-small btn-ghost" data-act="sound">${S.cfg.sound ? 'Ton an' : 'Ton aus'}</button>
+      <button class="btn-small btn-ghost" data-act="secret">Protokoll</button>
+      <button class="btn-small btn-ghost" data-act="menu">Menü</button></span></div>
+    <div class="hstatus">${hostStatus ? esc(hostStatus) : ''}</div>
+    <div class="hmain"><section class="stage stack">${end ? rHostEnd() : rHostStage()}</section>
+      <aside class="side">${rSide()}</aside></div>
+    <div class="hfoot">${teamDots()}<span class="small faint">${esc(netInfo)}</span><span class="grow"></span>${rHostButtons()}</div>
+  </div>`;
+}
+function rSide() {
+  const R = S.rat, sealed = R.pending.length;
+  return `<div class="card stack">${fortMeter(R.fort, true, S.phase === 'end')}${S.tut ? '<p class="small muted" style="margin:0">Im Probejahr zählt nichts.</p>' : ''}</div>
+    ${R.hypo ? `<div class="card hypocard"><div class="kicker">Hypothetisch</div><p style="margin:.3em 0 0">Der Turm ist ${year(R.collapses[0].r)} eingestürzt. Alles danach ist ein Gedankenspiel: Was wäre geschehen, wenn …?</p></div>` : ''}
+    ${S.phase !== 'tower' && S.phase !== 'end' ? `<div class="card towerbox">${towerHTML(false)}<p class="small muted" style="margin:6px 0 0">${S.tower.pulled ? blk(S.tower.pulled) + ' gezogen' : 'Der Turm ist noch unberührt.'}</p></div>` : ''}
+    ${sealed ? `<div class="card sealed"><div class="kicker">Versiegelt</div><p style="margin:.3em 0 0">🔒 ${sealed === 1 ? 'Eine Entscheidung wirkt' : sealed + ' Entscheidungen wirken'} noch nach.</p><p class="small muted" style="margin:.3em 0 0">${R.pending.map((p) => year(p.r) + ': ' + esc(DIL[p.from].title)).join('<br>')}</p></div>` : ''}
+    ${newsBoard()}`;
+}
+function rTutBeamer(key) { if (!S.tut) return ''; const t = RTUT_BEAMER[key]; return t ? `<div class="tut big"><span class="tag warn">Probejahr</span> ${esc(t)}</div>` : ''; }
+function optCards(D, mark) {
+  return `<div class="optcards">${['A', 'B'].map((o) => `<div class="optcard o${o} ${mark === o ? 'win' : mark && mark !== o ? 'lose' : ''}"><span class="ob">${o}</span><b>${esc(D[o].label)}</b></div>`).join('')}</div>`;
+}
+function voteBar(a, b, label) {
+  const n = a + b, pa = n ? Math.round((a / n) * 100) : 50;
+  return `<div class="vbar"><div class="vlabel">${esc(label)}</div><div class="vtrack"><i class="va" style="width:${n ? pa : 50}%">${n ? 'A ' + a : ''}</i><i class="vb" style="width:${n ? 100 - pa : 50}%">${n ? 'B ' + b : ''}</i></div></div>`;
+}
+function rHostStage() {
+  const R = S.rat, r = S.round, D = R.cur ? DIL[R.cur] : null, P = ratPlayers();
+  const yl = yearLabel(r, S.tut);
+  const timer = `<div style="min-width:220px">${timerHTML()}</div>`;
+  switch (S.phase) {
+    case 'intro': {
+      const n = P.filter((x) => S.tutAck[x]).length;
+      return `<div class="card stack"><div class="kicker">Probejahr ${year(0)} · So funktioniert das Spiel</div><div class="huge">Ihr seid der Rat</div>
+        <ul class="reveal-lines" style="font-size:1.3em">${RTUT_BEAMER.intro.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+        <p style="font-size:1.2em">Jedes Paar liest die Regeln auf dem Tablet und tippt auf <b>„Verstanden“</b>.</p>
+        <p class="muted">${n} von ${P.length} Paaren haben verstanden.</p></div>`;
+    }
+    case 'dilemma': {
+      const late = R.arrived.length ? `<div class="card latebox"><div class="kicker">Was aus euren Entscheidungen wurde</div>${R.arrived.map((e) => `<div class="late"><b>🔓 ${year(e.fromR)} → ${esc(e.title)}</b><p>${esc(e.text)}</p><span class="tag ${e.fort < 0 || e.blocks ? 'bad' : 'ok'}">${esc(lateEffect(e))}</span></div>`).join('')}</div>` : '';
+      return late + `<div class="event"><div class="kicker">${esc(yl)} · Das Dilemma</div><h2>${esc(D.title)}</h2><div class="txt">${esc(dilText(R.cur))}</div><div class="effect">${esc(D.know)}</div></div>${optCards(D)}${rTutBeamer('dilemma')}`;
+    }
+    case 'vote1': return `<div class="card"><div class="row" style="align-items:flex-end"><div class="grow stack"><div class="kicker">${esc(yl)} · ${esc(D.title)}</div>
+        <div class="huge" style="font-size:clamp(28px,min(4vw,6vh),56px)">Erste Stimme – geheim</div><p style="font-size:1.15em;margin:0">Noch weiß niemand, wer er ist. Die Rollen werden erst danach aufgedeckt.</p></div>${timer}</div>
+        <p class="muted" style="margin-top:10px;font-size:1.1em"><b>${v1Count()}</b> von ${P.length} Paaren haben abgestimmt.</p></div>${optCards(D)}${rTutBeamer('vote1')}`;
+    case 'discuss': {
+      const v = { A: P.filter((p) => R.v1[p] === 'A').length, B: P.filter((p) => R.v1[p] === 'B').length };
+      const roleCount = D.roles.map((ro, k) => [ro[0], P.filter((p) => R.roles[p] === k).length]).filter((x) => x[1]);
+      return `<div class="card stack"><div class="row" style="align-items:flex-end"><div class="grow"><div class="kicker">${esc(yl)} · ${esc(D.title)}</div><div class="huge" style="font-size:clamp(28px,min(4vw,6vh),54px)">Die Rollen sind aufgedeckt</div></div>${timer}</div>
+        ${voteBar(v.A, v.B, 'Erste Stimme – ohne Rollen')}
+        ${R.adv ? `<div class="advrow"><div class="adv oA"><span class="ob">A</span><span>Anwalt für A: <b style="color:${ROLES[R.adv.A].c}">${esc(rn(R.adv.A))}</b></span></div><div class="adv oB"><span class="ob">B</span><span>Anwalt für B: <b style="color:${ROLES[R.adv.B].c}">${esc(rn(R.adv.B))}</b></span></div></div>` : ''}
+        ${R.diaboli ? '<div class="effect">Fast einstimmig! Die Anwälte müssen jetzt besonders gut für die andere Seite streiten.</div>' : ''}
+        <div><div class="kicker" style="margin-bottom:6px">Im Raum sitzen</div><div class="rolechips">${roleCount.map(([nm, n]) => `<span>${esc(nm)}${n > 1 ? ' <b>×' + n + '</b>' : ''}</span>`).join('')}</div></div></div>
+        ${optCards(D)}${rTutBeamer('discuss')}`;
+    }
+    case 'vote2': return `<div class="card"><div class="row" style="align-items:flex-end"><div class="grow stack"><div class="kicker">${esc(yl)} · ${esc(D.title)}</div>
+        <div class="huge" style="font-size:clamp(28px,min(4vw,6vh),56px)">Zweite Stimme – mit Begründung</div><p style="font-size:1.15em;margin:0">Jetzt mit Rolle. Die Mehrheit entscheidet; bei Gleichstand bleibt es beim Bisherigen.</p></div>${timer}</div>
+        <p class="muted" style="margin-top:10px;font-size:1.1em"><b>${P.filter(ratDone).length}</b> von ${P.length} Paaren haben abgestimmt.</p></div>${optCards(D)}${rTutBeamer('vote2')}`;
+    case 'result': {
+      const res = R.res, O = D[res.choice];
+      const rs2 = Object.keys(REASONS).map((k) => [k, res.reasons[k]]).sort((a, b) => b[1] - a[1]);
+      const maxR = Math.max(1, ...rs2.map((x) => x[1]));
+      return `<div class="card stack"><div class="kicker">${esc(yl)} · Der Rat hat entschieden</div>
+        <div class="decision o${res.choice}"><span class="ob">${res.choice}</span><div><b>${esc(O.label)}</b><div class="small">${res.tie ? 'Gleichstand ' + res.nA + ' : ' + res.nB + ' – es bleibt beim Bisherigen.' : res.nA + ' : ' + res.nB + ' Stimmen'}</div></div></div>
+        <div class="cols2">${voteBar(res.v1A, res.v1B, '1. Stimme – ohne Rolle')}${voteBar(res.nA, res.nB, '2. Stimme – mit Rolle')}</div>
+        <p style="margin:4px 0 0;font-size:1.15em"><b>${res.switched}</b> ${res.switched === 1 ? 'Paar hat' : 'Paare haben'} umgestimmt, nachdem die Rollen aufgedeckt waren.</p>
+        <div class="row effects"><span class="pill big">Fortschritt ${sgn(res.fort)}</span><span class="pill big">${res.blocks ? blk(res.blocks) + ' aus dem Turm' : 'Kein Block'}${res.carry ? ' <span class="faint">(davon ' + res.carry + ' aus Spätfolgen)</span>' : ''}</span>${res.sealed ? '<span class="pill big sealedpill">🔒 Eine Spätfolge ist versiegelt</span>' : ''}</div></div>
+      <div class="cols2"><div class="card"><div class="kicker" style="margin-bottom:8px">So wurde begründet</div>${rs2.map(([k, n]) => `<div class="whyrow"><span>${esc(REASONS[k].name)}</span><div class="rbar"><i style="width:${(n / maxR) * 100}%"></i></div><b>${n}</b></div>`).join('')}</div>
+        <div class="card"><div class="kicker" style="margin-bottom:8px">Wer gewinnt, wer verliert?</div><table class="proto small"><tbody>${res.roleTab.filter((x) => x.n).sort((a, b) => b.d - a.d).map((x) => `<tr><td style="text-align:left">${esc(x.name)}${x.n > 1 ? ' ×' + x.n : ''}</td><td class="${x.d > 0 ? 'pos' : x.d < 0 ? 'neg' : ''}"><b>${sgn(x.d)}</b></td></tr>`).join('')}</tbody></table></div></div>${rTutBeamer('result')}`;
+    }
+    case 'tower': {
+      const T = S.tower, done = T.toPull === 0 && !T.auto;
+      const who = R.puller ? `<b style="color:${ROLES[R.puller].c}">${esc(rn(R.puller))}</b>` : '';
+      const head = T.collapsed ? (R.hypo && R.collapses.length > 1 ? 'Auch der neue Turm ist eingestürzt!' : 'Der Turm ist eingestürzt!') : T.roundTotal ? (done ? 'Der Turm hält – vorerst.' : `${who} zieht ${blk(T.toPull)} – auf dem eigenen Tablet.`) : 'Kein Block in diesem Jahr – der Turm bleibt ruhig.';
+      const fall = T.collapsed ? `<div class="collapse-banner stack" style="text-align:left"><div class="kicker">Kontrollverlust · ${year(S.round)}</div><p style="font-size:1.25em;margin:0">Zu viel Risiko: Die Kontrolle ist verloren – für alle, auch für die, die dagegen gestimmt haben.</p>
+        ${S.round < ROUNDS ? '<p style="margin:0">Ihr könnt jetzt auswerten – oder <b>hypothetisch weiterspielen</b>: Ein neuer Turm wird aufgebaut, die übrigen Dilemmata folgen. Das Ergebnis zählt dann nicht mehr, aber ihr erfahrt, was noch gekommen wäre.</p>' : ''}</div>` : '';
+      const demo = S.tut && R.res && R.res.demo ? `<div class="card latebox"><div class="kicker">So funktioniert eine Spätfolge</div><div class="late"><b>🔓 ${esc(R.res.demo.title)}</b><p>${esc(R.res.demo.text)}</p></div><p class="small muted" style="margin:6px 0 0">Im echten Spiel bleiben solche Folgen versiegelt und tauchen Jahre später auf – mit Wirkung auf Fortschritt und Turm.</p></div>` : '';
+      return `<div class="card"><div class="row" style="align-items:center;gap:30px"><div class="towerbox">${towerHTML(true)}</div>
+        <div class="grow stack"><div class="kicker">${esc(yl)} · Turm</div><div class="huge" style="font-size:clamp(26px,min(3.6vw,5.5vh),48px)">${head}</div>
+        <p class="muted" style="margin:0">Insgesamt gezogen: ${blk(T.pulled)}.</p></div></div></div>
+        ${fall}${done ? demo + ratDenkHTML(ratDenk()) : ''}${rTutBeamer('tower')}`;
+    }
+    default: return '';
+  }
+}
+function v1Count() { return ratPlayers().filter((p) => S.rat.v1[p]).length; }
+function rHostButtons() {
+  const b = (act, label, cls, dis) => `<button class="${cls || 'btn-primary'}" data-act="${act}" ${dis ? 'disabled' : ''}>${label}</button>`;
+  const plus = S.timerEnd ? b('plus30', '+30 s', 'btn-ghost') : '';
+  const T = S.tower;
+  switch (S.phase) {
+    case 'intro': return b('tut-event', 'Weiter: das Probejahr beginnt');
+    case 'dilemma': return b('r-vote1', 'Erste Abstimmung starten');
+    case 'vote1': return plus + b('r-discuss', 'Abstimmung schließen – Rollen aufdecken');
+    case 'discuss': return plus + b('r-vote2', 'Zweite Abstimmung starten');
+    case 'vote2': return plus + b('r-resolve', 'Abstimmung schließen – Folgen zeigen');
+    case 'result': return b('r-tower', T.toPull ? 'Weiter zum Turm' : 'Weiter zum Jahresende');
+    case 'tower': {
+      if (T.collapsed) return S.round < ROUNDS ? b('r-end', 'Zur Auswertung', 'btn-ghost') + b('r-hypo', 'Hypothetisch weiterspielen – neuer Turm') : b('r-end', 'Zur Auswertung');
+      if (T.toPull > 0) return T.auto ? '<span class="muted">Blöcke fallen …</span>' : b('pull', 'Selbst ziehen', 'btn-ghost');
+      return S.tut ? b('tut-end', 'Probejahr beenden – alles zurücksetzen') : b('r-next', S.round >= ROUNDS ? 'Zur Endauswertung' : 'Weiter ins Jahr ' + year(S.round + 1));
+    }
+    case 'end': return b('new', 'Neues Spiel', 'btn-ghost') + b('copy', 'Protokoll kopieren', 'btn-ghost');
+    default: return '';
+  }
+}
+function rHostEnd() {
+  const Rs = S.result;
+  const C0 = Rs.collapses[0], St = RAT_STAGES[Rs.stage];
+  const head = !Rs.collapsed
+    ? `<div class="card stack okcard"><div class="kicker">Spielende · Die Stadt im Jahr ${year(Rs.rounds)}</div><div class="huge" style="line-height:1.05;margin-bottom:.15em">${esc(St.name)}</div>
+       <p style="font-size:1.25em;margin:0">${esc(St.text)} Fortschritt ${Rs.fort} · Der Turm steht (${blk(Rs.pulled)} gezogen).</p>${stageLadder(Rs.fort)}</div>`
+    : `<div class="collapse-banner stack"><div class="kicker">Spielende</div><div class="huge">EINGESTÜRZT ${year(C0.r)}</div>
+       <p style="font-size:1.25em;margin:0">Zu viel Risiko: Die Kontrolle ist verloren – für alle, auch für die, die dagegen gestimmt haben. Fortschritt bis dahin: ${C0.fort}.</p></div>
+       ${Rs.hypo ? `<div class="card stack hypocard"><div class="kicker">Hypothetisch weitergespielt bis ${year(Rs.rounds)}</div><div class="huge" style="font-size:clamp(26px,3.4vw,44px)">Die Stadt wäre bei „${esc(St.name)}“ angekommen</div>
+       <p style="margin:0">Fortschritt ${Rs.fort}${Rs.collapses.length > 1 ? ' – und auch der neue Turm stürzte ein (' + Rs.collapses.slice(1).map((c) => year(c.r)).join(', ') + ')' : ''}. Das zählt nicht mehr – aber hat euch das Gedankenspiel etwas gezeigt?</p>${stageLadder(Rs.fort)}</div>` : ''}`;
+  const epi = Rs.epilog ? `<div class="card latebox"><div class="kicker">Epilog · 2035</div><p style="font-size:1.25em;margin:.3em 0 0">${esc(Rs.epilog)}</p></div>` : '';
+  const lateOf = (h) => Rs.lateLog.filter((e) => e.fromR === h.r);
+  const table = `<div class="card stack"><h3 class="kicker">Eure Entscheidungen</h3><div style="overflow-x:auto"><table class="proto"><thead><tr><th>Jahr</th><th>Dilemma</th><th>1. Stimme</th><th>2. Stimme</th><th>umgestimmt</th><th>Entscheidung</th><th>häufigste Begründung</th><th>Folgen</th><th>Spätfolge</th></tr></thead><tbody>${Rs.hist.map((h) => {
+    const topR = Object.keys(h.reasons).sort((a, b) => h.reasons[b] - h.reasons[a])[0];
+    const late = lateOf(h);
+    return `<tr><td>${year(h.r)}</td><td style="text-align:left"><b>${esc(DIL[h.id].title)}</b></td><td>${h.v1A} : ${h.v1B}</td><td>${h.nA} : ${h.nB}</td><td>${h.switched}</td><td style="text-align:left"><span class="ob sm o${h.choice}">${h.choice}</span> ${esc(DIL[h.id][h.choice].label)}${h.tie ? ' <span class="faint">(Gleichstand)</span>' : ''}</td><td style="text-align:left">${topR && h.reasons[topR] ? esc(REASONS[topR].name) : '–'}</td><td>${sgn(h.fort)}${h.blocks ? ' · ' + blk(h.blocks) : ''}</td><td style="text-align:left">${late.length ? late.map((e) => esc(e.title) + ' (' + sgn(e.fort) + (e.blocks ? ', ' + blk(e.blocks) : '') + ')').join('<br>') : h.id === 'finale' ? 'Epilog' : '<span class="faint">' + (Rs.collapsed ? 'nicht mehr erlebt' : '–') + '</span>'}</td></tr>`;
+  }).join('')}</tbody></table></div>
+    <p class="small muted" style="margin:0">Spalten „1. Stimme“ und „2. Stimme“: A : B. Bei Gleichstand blieb es beim Bisherigen. Die Einsturzwahrscheinlichkeit lag zuletzt bei ${Math.round((Rs.hazard || 0) * 100)} % pro Block.</p></div>`;
+  const tot = Object.keys(REASONS).map((k) => [k, Rs.reasons[k]]).sort((a, b) => b[1] - a[1]); const maxR = Math.max(1, ...tot.map((x) => x[1]));
+  const reasons = `<div class="card"><div class="kicker" style="margin-bottom:8px">So hat die Klasse begründet – über alle Jahre</div>${tot.map(([k, n]) => `<div class="whyrow"><span>${esc(REASONS[k].name)} <span class="faint small">${esc(REASONS[k].bezug)}</span></span><div class="rbar"><i style="width:${(n / maxR) * 100}%"></i></div><b>${n}</b></div>`).join('')}</div>`;
+  const deb = `<div class="card stack"><h3 class="kicker">Zur Auswertung</h3><ol style="font-size:1.12em;margin:0;padding-left:1.3em">${RDEBRIEF.map((q) => `<li style="margin:.4em 0">${esc(q)}</li>`).join('')}</ol>
+    <p class="small muted" style="margin:0">Jedes Paar sieht seine eigene Bilanz und sein Begründungsprofil auf dem Tablet.</p></div>`;
+  return head + epi + table + reasons + deb;
+}
+function rSecretOverlay() {
+  const R = S.rat, D = R.cur ? DIL[R.cur] : null;
+  return `<div class="overlay"><div class="wrap stack"><div class="row"><h2 class="grow">Protokoll dieses Jahres</h2><button data-act="secret-close" class="btn-primary">Schließen</button></div>
+    <p class="muted">Nicht auf dem Beamer zeigen. Es werden nur Paar-Nummern gespeichert, keine Namen.</p>
+    <div class="card"><table class="proto"><thead><tr><th>Paar</th><th>Rolle</th><th>1. Stimme</th><th>2. Stimme</th><th>Begründung</th><th>Wohl gesamt</th></tr></thead><tbody>
+    ${ratPlayers().map((p) => { const ri = R.roles[p]; const v2 = R.v2[p] || {}; return `<tr><td><b style="color:${ROLES[p].c}">${esc(rn(p))}</b></td><td style="text-align:left">${D && ri != null ? esc(D.roles[ri][0]) : '–'}</td><td>${R.v1[p] || '–'}</td><td>${v2.c || '–'}</td><td style="text-align:left">${v2.why ? esc(REASONS[v2.why].name) : '–'}</td><td>${sgn(R.wohl[p] || 0)}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    <div class="card"><p>Fortschritt ${R.fort} – Stufe jetzt: ${esc(RAT_STAGES[ratStage(R.fort)].name)} (Stufen: ${RAT_STAGES.slice(1).map((x) => x.name + ' ab ' + x.min).join(', ')}) · ${blk(S.tower.pulled)} gezogen · Einsturz ab dem ${RISK.rat.safe + 1}. Block möglich, Wahrscheinlichkeit pro Block steigt um ${Math.round(RISK.rat.slope * 100)} Prozentpunkte.${R.hypo ? ' · hypothetisch seit ' + year(R.hypo.r) : ''}</p>
+    <p class="small">Versiegelt: ${R.pending.map((p) => year(p.r) + ' ' + esc(DIL[p.from].title) + ' (' + p.opt + ') → ' + year(p.at)).join(' · ') || '–'}</p></div></div></div>`;
+}
+function rProtocolText() {
+  const Rs = S.result; if (!Rs) return '';
+  const lines = ['Prometheus 2032 – Der Rat – Protokoll (Raum ' + S.code + ', ' + Rs.players + ' Paare)', Rs.collapsed ? 'Ergebnis: Der Turm ist ' + year(Rs.collapses[0].r) + ' eingestürzt (Fortschritt bis dahin ' + Rs.collapses[0].fort + ').' + (Rs.hypo ? ' Hypothetisch weitergespielt: Fortschritt ' + Rs.fort + ', Stufe „' + RAT_STAGES[Rs.stage].name + '“.' : '') : 'Ergebnis: Fortschritt ' + Rs.fort + ', Stufe „' + RAT_STAGES[Rs.stage].name + '“, der Turm steht.', ''];
+  Rs.hist.forEach((h) => {
+    lines.push(year(h.r) + ' ' + DIL[h.id].title + ': ' + h.choice + ' – ' + DIL[h.id][h.choice].label + ' · 1. Stimme ' + h.v1A + ':' + h.v1B + ' · 2. Stimme ' + h.nA + ':' + h.nB + ' · umgestimmt ' + h.switched + ' · Begründungen ' + Object.keys(h.reasons).filter((k) => h.reasons[k]).map((k) => REASONS[k].name + ' ' + h.reasons[k]).join(', '));
+    Rs.lateLog.filter((e) => e.fromR === h.r).forEach((e) => lines.push('   Spätfolge ' + year(e.r) + ': ' + e.title + ' (' + lateEffect(e) + ')'));
+  });
+  if (Rs.epilog) lines.push('', 'Epilog 2035: ' + Rs.epilog);
+  return lines.join('\n');
+}
+
+// ---------- Tablets der Paare: ein Bildschirm pro Phase ----------
+function rPhaseStrip(v) {
+  const idx = RPHASES.findIndex((p) => p[0] === v.phase); if (idx < 0) return '';
+  return `<div class="pstrip">${RPHASES.map(([id, l], i) => `<span class="${i === idx ? 'on' : i < idx ? 'done' : ''}">${l}</span>`).join('')}</div>`;
+}
+function rTeamHTML(v, ui) {
+  const me = v.me;
+  if (!me) return `<div class="stack"><div class="logo"><b style="font-size:40px">Prometheus 2032</b><span>Der Rat · Raum ${esc(v.code)}</span></div>
+    <div class="card stack cover"><h2>Willkommen im Rat</h2><p class="muted">Ein Tablet pro Paar. Ihr bekommt automatisch eine Nummer – Namen werden nicht benötigt.</p>
+    <button class="btn-primary" data-act="join" data-role="auto" style="font-size:1.3em;padding:1em">Beitreten</button></div></div>`;
+  const R = ROLES[me.role];
+  const yr = (v.round || v.tut ? yearLabel(v.round, v.tut) + (v.tut ? '' : ' · Runde ' + Math.min(v.round, v.rounds) + '/' + v.rounds) : 'Warten auf den Start') + (v.hypo && v.phase !== 'end' ? ' · hypothetisch' : '');
+  return `<div class="tbar" style="--c:${R.c}"><div><div class="kicker">Im Rat</div><div class="nm" style="color:${R.c}">${esc(R.name)}</div><div class="small muted">${esc(yr)}</div></div>
+    <div class="pts">${sgn(me.wohl)}<small>euer Wohl</small></div></div>${rPhaseStrip(v)}<div class="sec">${rScreen(v, ui)}</div>` + popupHTML(v, ui);
+}
+function dilCard(d, full) {
+  return `<div class="event mini"><div class="kicker">Das Dilemma</div><h2>${esc(d.title)}</h2>${full ? `<p style="margin:.3em 0 0">${esc(d.text)}</p><div class="effect">${esc(d.know)}</div>` : ''}</div>`;
+}
+function roleReveal(me) {
+  const x = me.rrole; if (!x) return '<div class="card"><p class="muted">Ihr bekommt im nächsten Jahr eine Rolle.</p></div>';
+  const line = (o, d, t) => `<div class="rl o${o}"><span class="ob">${o}</span><span class="grow">${esc(t)}</span><b class="${d > 0 ? 'pos' : d < 0 ? 'neg' : ''}">${sgn(d)}</b></div>`;
+  return `<div class="card rolereveal"><div class="kicker">Eure Rolle in diesem Jahr</div><h2>${esc(x.name)}</h2><p style="margin:.2em 0 .6em">${esc(x.desc)}</p>
+    ${line('A', x.A, x.aT)}${line('B', x.B, x.bT)}<p class="small muted" style="margin:.5em 0 0">Die Zahl zeigt, wie sich euer Wohl ändert – je nachdem, wie der Rat entscheidet.</p></div>`;
+}
+function rScreen(v, ui) {
+  const me = v.me, d = v.dil;
+  const timer = v.remain != null && v.remain > 0 ? `<div class="timer" data-ctimer style="font-size:44px">${fmtTime(v.remain)}</div>` : '';
+  const hint = tutHint(v, RTUT_DEV[v.phase]);
+  const big = (n, o, sel, dis) => `<button class="vbtn o${o} ${sel ? 'sel' : ''}" data-act="r-v${n}" data-c="${o}" ${dis ? 'disabled' : ''}><span class="ob">${o}</span><span>${esc(d[o])}</span></button>`;
+  switch (v.phase) {
+    case 'lobby': return nowBox('Ihr seid ' + rn(me.role) + '.', 'Wartet auf den Start. Schaut dann auf den Beamer.') + `<div class="card stack" style="margin-top:14px"><div class="kicker">So läuft ein Jahr</div>
+      <ol style="margin:0;padding-left:1.3em">${['Ein Dilemma erscheint auf dem Beamer.', 'Ihr stimmt geheim ab – noch ohne Rolle.', 'Dann bekommt ihr eine Rolle und seht, was die Entscheidung für euch bedeutet. Diskussion!', 'Ihr stimmt noch einmal ab und begründet.', 'Die Mehrheit entscheidet. Manche Folgen zeigen sich erst Jahre später.'].map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>`;
+    case 'intro': return `<div class="card stack intro"><div class="kicker">Probejahr · So funktioniert der Rat</div><h2 style="font-size:1.8em">Ihr seid der Rat</h2>
+      <div class="rules">${[['Jedes Jahr ein Dilemma', 'Der Rat entscheidet, wie die KI „Prometheus“ in der Stadt eingesetzt wird.'], ['Erste Stimme', 'Geheim – und ohne zu wissen, wer ihr seid.'], ['Eure Rolle', 'Danach bekommt ihr eine Rolle und seht, was die Entscheidung für sie bedeutet. Dann wird diskutiert.'], ['Zweite Stimme', 'Mit Begründung. Die Mehrheit entscheidet.'], ['Folgen', 'Fortschritt für die Klasse, Blöcke aus dem Turm – und Spätfolgen, die erst Jahre später auftauchen.'], ['Ziele', 'Klasse: möglichst viel Fortschritt bis 2032, ohne dass der Turm einstürzt – wie viel genug ist, erfahrt ihr erst am Ende. Ihr: ein gutes Wohl für eure Rollen.']].map(([t, x]) => `<div><b>${esc(t)}</b><span>${esc(x)}</span></div>`).join('')}</div>
+      ${me.ack ? '<p class="effect" style="font-size:1em">✓ Verstanden. Wartet, bis alle so weit sind.</p>' : '<button class="btn-primary" data-act="ack" style="width:100%;font-size:1.2em;padding:1em">Verstanden</button>'}</div>`;
+    case 'dilemma': return dilCard(d, true) + `<div class="optlist">${['A', 'B'].map((o) => `<div class="rl o${o}"><span class="ob">${o}</span><span class="grow">${esc(d[o])}</span></div>`).join('')}</div>` + hint + `<p class="muted" style="margin:10px 4px">Gleich stimmt ihr geheim ab – eure Rolle seht ihr erst danach.</p>`;
+    case 'vote1': return nowBox('Erste Stimme – geheim', me.v1 ? 'Abgegeben: <b>' + me.v1 + '</b>. Bis die Abstimmung schließt, könnt ihr noch wechseln.' : 'Ihr wisst noch nicht, wer ihr seid. Wie würdet ihr entscheiden?', timer)
+      + `<div class="vbtns">${big(1, 'A', me.v1 === 'A')}${big(1, 'B', me.v1 === 'B')}</div>` + hint + dilCard(d, true);
+    case 'discuss': return (me.adv ? `<div class="advbanner o${me.adv}"><span class="ob">${me.adv}</span><div><b>Ihr seid ausgelost: Anwalt für ${me.adv}!</b><div class="small">Vertretet in der Diskussion „${esc(d[me.adv])}“ – egal, was ihr selbst denkt.</div></div></div>` : '')
+      + nowBox('Diskussion', 'Eure erste Stimme: <b>' + (me.v1 || '–') + '</b>. Gleich stimmt ihr noch einmal ab.', timer) + hint + roleReveal(me) + dilCard(d, false)
+      + `<div class="optlist">${['A', 'B'].map((o) => `<div class="rl o${o}"><span class="ob">${o}</span><span class="grow">${esc(d[o])}</span></div>`).join('')}</div>`;
+    case 'vote2': {
+      const c = me.v2 && me.v2.c, why = me.v2 && me.v2.why, done = c && why;
+      const x = me.rrole;
+      return nowBox('Zweite Stimme', done ? '✓ Abgegeben: <b>' + c + '</b> – ' + esc(REASONS[why].name) + '. Ihr könnt bis zum Schluss noch ändern.' : 'Wählt A oder B <b>und</b> eure Begründung.', timer)
+        + (me.adv ? `<p class="small muted" style="margin:8px 4px">Als Anwalt habt ihr für ${me.adv} gesprochen. Jetzt stimmt ihr frei ab.</p>` : '')
+        + `<div class="vbtns">${big(2, 'A', c === 'A')}${big(2, 'B', c === 'B')}</div>
+        <div class="sec"><h3>Warum?</h3><div class="whygrid">${Object.keys(REASONS).map((k) => `<button class="why ${why === k ? 'sel' : ''}" data-act="r-why" data-why="${k}"><b>${esc(REASONS[k].name)}</b><span>${esc(REASONS[k].sub)}</span></button>`).join('')}</div></div>`
+        + (x ? `<p class="small muted" style="margin:10px 4px 0">Eure Rolle: <b>${esc(x.name)}</b> · A: ${sgn(x.A)} · B: ${sgn(x.B)}</p>` : '') + hint;
+    }
+    case 'result': {
+      const res = v.res; if (!res) return '';
+      return `<div class="decision o${res.choice}"><span class="ob">${res.choice}</span><div><div class="kicker">Der Rat hat entschieden</div><b>${esc(d[res.choice])}</b><div class="small">${res.tie ? 'Gleichstand – es bleibt beim Bisherigen.' : res.nA + ' : ' + res.nB + ' Stimmen'}</div></div></div>`
+        + (me.rrole ? `<div class="card" style="margin-top:12px"><div class="kicker">Für euch als ${esc(me.rrole.name)}</div><div class="bigd ${me.d > 0 ? 'pos' : me.d < 0 ? 'neg' : ''}">${v.tut ? 'Probejahr: ' : ''}Wohl ${sgn(me.d || 0)}</div><p style="margin:0">${esc(res.choice === 'A' ? me.rrole.aT : me.rrole.bT)}</p></div>` : '')
+        + `<p class="muted" style="margin:12px 4px">Für die Klasse: Fortschritt ${sgn(res.fort)} · ${res.blocks ? blk(res.blocks) + ' aus dem Turm' : 'kein Block'}${res.sealed ? ' · 🔒 eine Spätfolge ist versiegelt' : ''}.</p>` + hint;
+    }
+    case 'tower': {
+      if (me.pull) return `<div class="card stack cover"><div class="kicker">Ihr seid ausgelost</div><h2>Zieht ${blk(v.tower.toPull)} aus dem Turm!</h2><p class="muted">Alle schauen auf den Beamer.</p>
+        <button class="btn-brake" data-act="r-pull" style="font-size:1.5em;padding:1.2em;width:100%">Block ziehen</button></div>` + hint;
+      const who = v.puller ? rn(v.puller) : null;
+      return nowBox('Schaut auf den Beamer!', v.tower.collapsed ? 'Der Turm ist eingestürzt.' : v.tower.toPull > 0 ? (who === rn(me.role) ? 'Die Blöcke fallen …' : esc(who) + ' zieht ' + blk(v.tower.toPull) + '.') : v.tower.total ? 'Der Turm hält – vorerst.' : 'Kein Block in diesem Jahr.') + hint;
+    }
+    case 'end': {
+      const E = v.end; if (!E) return '';
+      const St = RAT_STAGES[E.stage];
+      const head = E.collapsed ? `<div class="collapse-banner stack"><div class="huge" style="font-size:clamp(22px,7vw,40px)">EINGESTÜRZT ${year(E.collapses[0].r)}</div><p>Die Kontrolle ist verloren – für alle.${E.hypo ? ' Hypothetisch wäre die Stadt bei „' + esc(St.name) + '“ angekommen.' : ''}</p></div>`
+        : `<div class="card stack"><div class="kicker">Spielende · Die Stadt im Jahr ${year(E.rounds)}</div><h2>${esc(St.name)}</h2><p style="margin:0">${esc(St.text)} Fortschritt: ${E.fort}.</p></div>`;
+      return head + `<div class="card" style="margin-top:12px"><div class="kicker">Euer Wohl</div><div class="bigd ${me.wohl > 0 ? 'pos' : me.wohl < 0 ? 'neg' : ''}">${sgn(me.wohl)}</div>${me.rank ? `<p style="margin:0">Platz ${me.rank} von ${E.players} Paaren.</p>` : ''}</div>` + bilanzHTML(me.bilanz);
+    }
+    default: return '';
+  }
+}
+function rClientAction(el, ui, send, rerender, v) {
+  const act = el.dataset.act;
+  if (act === 'r-v1') send({ t: 'rvote', n: 1, c: el.dataset.c });
+  else if (act === 'r-v2') send({ t: 'rvote', n: 2, c: el.dataset.c });
+  else if (act === 'r-why') send({ t: 'rvote', n: 2, why: el.dataset.why });
+  else if (act === 'r-pull') { ui.pullPending = Date.now(); send({ t: 'pull' }); }
+}
+
+
 // ---------- Philosophie: Denkfrage am Jahresende und Bilanz je Team ----------
 const DENK_EVENT = {
   E1: ['Rechtfertigt ein großer Nutzen für Kranke ein Risiko, das alle trägt?', 'Mill – Nutzen'],
@@ -2556,9 +3364,9 @@ function renderHostSoft() { if (renderQueued) return; renderQueued = true; reque
 function renderHost() {
   if (!S) return;
   const root = app();
-  if (S.phase === 'lobby') root.innerHTML = hostLobby();
-  else root.innerHTML = S.game === 'welt' ? wHostGame() : hostGame();
-  if (hostUI.secret) root.insertAdjacentHTML('beforeend', S.game === 'welt' ? wSecretOverlay() : secretOverlay());
+  if (S.phase === 'lobby') root.innerHTML = S.game === 'rat' ? rHostLobby() : hostLobby();
+  else root.innerHTML = S.game === 'welt' ? wHostGame() : S.game === 'rat' ? rHostGame() : hostGame();
+  if (hostUI.secret) root.insertAdjacentHTML('beforeend', S.game === 'welt' ? wSecretOverlay() : S.game === 'rat' ? rSecretOverlay() : secretOverlay());
   if (hostUI.terminal) root.insertAdjacentHTML('beforeend', terminalOverlay());
   else if (!hostUI.secret) root.insertAdjacentHTML('beforeend', hostPopup());
   afterHostRender();
@@ -2574,12 +3382,13 @@ function hostPopup() {
   return popupBox(a, 'popup-close', true, list.length - 1, hostUI.popupFresh);
 }
 function popupBox(a, act, timed, more, fresh) {
-  const kicker = { breach: 'Eilmeldung', scandal: 'Eilmeldung', penalty: 'Strafe', iv: 'Weltaufsicht', rumor: 'Gerücht – Absender unbekannt', bill: 'Nur für euch', bribe: 'Geheim', info: 'Hinweis' }[a.kind] || 'Meldung';
+  const kicker = { late: 'Spätfolge', breach: 'Eilmeldung', scandal: 'Eilmeldung', penalty: 'Strafe', iv: 'Weltaufsicht', rumor: 'Gerücht – Absender unbekannt', bill: 'Nur für euch', bribe: 'Geheim', info: 'Hinweis' }[a.kind] || 'Meldung';
   return `<div class="popwrap ${fresh ? 'fresh' : ''}" data-popup><div class="popup k-${a.kind}"><div class="kicker">${esc(kicker)}</div><h2>${esc(a.title)}</h2><p>${esc(a.text)}</p>
     ${timed ? '<div class="bar"><i data-popbar style="width:100%"></i></div>' : ''}<button class="btn-primary" data-act="${act}" data-id="${a.id}">${more ? 'Weiter (' + more + ' mehr)' : 'OK'}</button></div></div>`;
 }
 function planDone(r) {
   if (S.phase === 'intro') return !!(S.tutAck && S.tutAck[r]);
+  if (S.game === 'rat') return ratDone(r);
   if (S.game === 'welt') return S.phase === 'plan' && (r === 'aufsicht' ? !!S.w.aplan.ready : !!(S.w.L[r] && S.w.L[r].plan.ready));
   if (S.phase === 'negotiation') return !!(S.ready && S.ready[r]);
   return S.phase === 'decision' && r !== 'aufsicht' && !!(S.dec[S.round] && S.dec[S.round][r]);
@@ -2872,7 +3681,7 @@ function hostClick(e) {
     case 'popup-close': hostUI.seenAlert = Math.max(hostUI.seenAlert, Number(el.dataset.id)); renderHost(); break;
     case 'start': startGame(); break;
     case 'tut-start': startTutorial(); break;
-    case 'tut-event': { const miss = activeRoles().filter((x) => S.teams[x] && !S.tutAck[x]); if (miss.length && !confirm('Noch nicht bestätigt: ' + miss.map(rn).join(', ') + '. Trotzdem weiter?')) break; if (S.game === 'welt') wEnterEvent(); else enterEvent(); break; }
+    case 'tut-event': { const miss = activeRoles().filter((x) => S.teams[x] && !S.tutAck[x]); if (miss.length && !confirm('Noch nicht bestätigt: ' + miss.map(rn).join(', ') + '. Trotzdem weiter?')) break; if (S.game === 'welt') wEnterEvent(); else if (S.game === 'rat') rEnterDilemma(); else enterEvent(); break; }
     case 'tut-end': if (confirm('Probejahr beenden? Punkte, Verträge und Turm werden zurückgesetzt, die Teams bleiben verbunden.')) endTutorial(); break;
     case 'free': if (confirm('Rolle „' + rn(el.dataset.role) + '“ freigeben? Ein anderes Gerät kann sie dann übernehmen.')) { delete S.teams[el.dataset.role]; for (const [k, r] of connRole) if (r === el.dataset.role) connRole.delete(k); commit(); } break;
     case 'pickev': S.events[Number(el.dataset.r) - 1] = el.dataset.ev; commit(); break;
@@ -2889,6 +3698,14 @@ function hostClick(e) {
     case 'w-plan': wEnterPlan(); break;
     case 'w-resolve': { const labs = activeLabs(); const miss = labs.filter((l) => !S.w.L[l].plan.ready); if (miss.length && !confirm('Noch nicht fertig: ' + miss.map(rn).join(', ') + '. Ihr bisheriger Plan wird ausgeführt. Jahr auswerten?')) break; wResolve(); break; }
     case 'w-next': wNext(); break;
+    case 'r-vote1': rEnterVote1(); break;
+    case 'r-discuss': { const miss = ratPlayers().filter((p) => !S.rat.v1[p]).length; if (miss && !confirm(miss + (miss === 1 ? ' Paar hat' : ' Paare haben') + ' noch nicht abgestimmt. Abstimmung trotzdem schließen?')) break; rEnterDiscuss(); break; }
+    case 'r-vote2': rEnterVote2(); break;
+    case 'r-resolve': { const miss = ratPlayers().filter((p) => !ratDone(p)).length; if (miss && !confirm(miss + (miss === 1 ? ' Paar hat' : ' Paare haben') + ' noch nicht vollständig abgestimmt. Abstimmung trotzdem schließen?')) break; rResolve(); break; }
+    case 'r-tower': rEnterTower(); break;
+    case 'r-next': rNext(); break;
+    case 'r-hypo': rHypo(); break;
+    case 'r-end': if (confirm('Spiel jetzt auswerten?')) rFinish(); break;
     case 'plus30': if (S.timerEnd) { S.timerEnd += 30000; S.timerTotal += 30; hostUI.beeped = false; commit(); } break;
     case 'sound': S.cfg.sound = !S.cfg.sound; commit(); break;
     case 'secret': if (confirm('Das geheime Protokoll zeigt alle Entscheidungen. Ist der Beamer stumm geschaltet oder eingefroren?')) { hostUI.secret = true; renderHost(); } break;
@@ -2899,7 +3716,7 @@ function hostClick(e) {
     case 'term-close': hostUI.terminal = null; hostUI.popupId = 0; renderHost(); break;
     case 'menu': hostMenu(); break;
     case 'new': if (confirm('Neues Spiel beginnen? Das aktuelle Protokoll geht verloren (vorher kopieren).')) { store.del(HOST_KEY); location.href = location.pathname; } break;
-    case 'copy': { const txt = S.game === 'welt' ? wProtocolText() : protocolText(); try { navigator.clipboard.writeText(txt).then(() => toast('Protokoll kopiert.', true), () => prompt('Protokoll zum Kopieren:', txt)); } catch (err) { prompt('Protokoll zum Kopieren:', txt); } break; }
+    case 'copy': { const txt = S.game === 'welt' ? wProtocolText() : S.game === 'rat' ? rProtocolText() : protocolText(); try { navigator.clipboard.writeText(txt).then(() => toast('Protokoll kopiert.', true), () => prompt('Protokoll zum Kopieren:', txt)); } catch (err) { prompt('Protokoll zum Kopieren:', txt); } break; }
     default: break;
   }
 }
@@ -2909,7 +3726,7 @@ function hostChange(e) {
 }
 function hostMenu() {
   const choice = prompt('Menü – Zahl eingeben:\n1 = Spiel jetzt beenden und auswerten\n2 = Spiel abbrechen (alles löschen)\n3 = Zurück');
-  if (choice === '1' && S.phase !== 'lobby') { if (S.tut) endTutorial(); else if (S.game === 'welt') wFinish(); else finish(); }
+  if (choice === '1' && S.phase !== 'lobby') { if (S.tut) endTutorial(); else if (S.game === 'welt') wFinish(); else if (S.game === 'rat') rFinish(); else finish(); }
   if (choice === '2' && confirm('Wirklich alles löschen?')) { store.del(HOST_KEY); location.href = location.pathname; }
 }
 
@@ -2989,6 +3806,7 @@ function phaseStrip(v) {
 }
 function teamHTML(v, ui) {
   if (v.game === 'welt') return wTeamHTML(v, ui);
+  if (v.game === 'rat') return rTeamHTML(v, ui);
   const me = v.me, role = me ? me.role : null;
   if (!role) return roleSelectHTML(v);
   if (role === 'aufsicht') return aufsichtTurmHTML(v, ui);
@@ -3112,6 +3930,7 @@ function clientAction(e, el, ui, send, rerender, v) {
   const act = el.dataset.act;
   if (act.startsWith('a-')) { aufsichtClientAction(el, ui, send, rerender, v); return; }
   if (act.startsWith('w-')) { wClientAction(el, ui, send, rerender, v); return; }
+  if (act.startsWith('r-')) { rClientAction(el, ui, send, rerender, v); return; }
   switch (act) {
     case 'popup-ok': ui.seenAlert = Math.max(ui.seenAlert || 0, Number(el.dataset.id)); rerender(); break;
     case 'ack': send({ t: 'ack' }); break;
@@ -3227,15 +4046,16 @@ function landing() {
     <div class="modes">
       <div class="modecard"><div class="kicker">Modus 1</div><b>Der Turm</b><p>Labore entscheiden geheim: Forschung stoppen oder fortsetzen? Verträge, Kontrollen, eine bestechliche Weltaufsicht – und ein Turm, der mit jedem Weiterforschen wackliger wird.</p></div>
       <div class="modecard"><div class="kicker">Modus 2</div><b>Die Welt</b><p>Labore verbreiten ihre KI über den Globus – pro Jahr eine Zielregion und eine Entwicklung. Die Weltaufsicht arbeitet am Weltabkommen, bevor das Risiko kippt.</p></div>
+      <div class="modecard"><div class="kicker">Modus 3 · für die ganze Klasse</div><b>Der Rat</b><p>Bis zu 14 Paare entscheiden über KI-Dilemmata: erst geheim, dann mit Rolle, Diskussion und Begründung. Manche Folgen zeigen sich erst Jahre später.</p></div>
     </div>
     <div class="choices">
       <button class="bigchoice btn-primary" data-act="host">Ich leite das Spiel<small>Auf dem Beamer-Rechner öffnen</small></button>
       <button class="bigchoice" data-act="joinform" style="background:linear-gradient(180deg,#2c3c66,#1d2946)">Wir sind ein Team<small>Mit dem Raumcode beitreten</small></button>
     </div>
-    ${resume ? `<div class="card row" style="margin-top:18px"><div class="grow">Laufendes Spiel gefunden: ${saved.game === 'welt' ? 'Die Welt' : 'Der Turm'}, Raum <b>${esc(saved.code)}</b>, Jahr ${year(saved.round)}.</div><button class="btn-primary" data-act="resume">Fortsetzen</button><button class="btn-ghost btn-small" data-act="discard">Verwerfen</button></div>` : ''}
+    ${resume ? `<div class="card row" style="margin-top:18px"><div class="grow">Laufendes Spiel gefunden: ${saved.game === 'welt' ? 'Die Welt' : saved.game === 'rat' ? 'Der Rat' : 'Der Turm'}, Raum <b>${esc(saved.code)}</b>, Jahr ${year(saved.round)}.</div><button class="btn-primary" data-act="resume">Fortsetzen</button><button class="btn-ghost btn-small" data-act="discard">Verwerfen</button></div>` : ''}
     <div style="margin-top:18px"><button class="btn-ghost btn-small" data-act="nettest">Verbindung in diesem Netz testen</button><div id="nettest"></div></div>
     <details class="info"><summary>Datenschutz und Technik</summary>
-      <p>Es werden keine Namen oder anderen personenbezogenen Angaben erfasst; Teams wählen nur eine Rolle. Die Spieldaten werden direkt zwischen den Geräten übertragen (WebRTC, verschlüsselt) und auf keinem Server gespeichert. Das Gerät der Spielleitung hält den Spielstand im Browserspeicher, damit ein versehentliches Neuladen das Spiel nicht beendet.</p>
+      <p>Es werden keine Namen oder anderen personenbezogenen Angaben erfasst; Teams wählen nur eine Rolle bzw. bekommen eine Paar-Nummer. Abstimmungen im Modus „Der Rat“ erscheinen auf dem Beamer nur als Summen. Die Spieldaten werden direkt zwischen den Geräten übertragen (WebRTC, verschlüsselt) und auf keinem Server gespeichert. Das Gerät der Spielleitung hält den Spielstand im Browserspeicher, damit ein versehentliches Neuladen das Spiel nicht beendet.</p>
       <p>Für den Verbindungsaufbau nutzt die Seite mehrere Wege parallel: den öffentlichen Vermittlungsdienst von PeerJS (0.peerjs.com) für eine Direktverbindung und – falls das Netz Direktverbindungen sperrt – als Relais, außerdem öffentliche MQTT-Relais (broker.emqx.io, broker.hivemq.com, mqtt.eclipseprojects.io, public.cloud.shiftr.io, test.mosquitto.org). Über die Relais laufen nur Ende-zu-Ende-verschlüsselte Spieldaten (AES-GCM, Schlüssel aus dem Raumcode); die Betreiber sehen technische Verbindungsdaten wie IP-Adressen. Gegebenenfalls mit der oder dem Datenschutzbeauftragten der Schule abstimmen. Ohne Netz funktioniert der Ein-Geräte-Modus.</p>
       <p class="faint small">Version ${VERSION} · enthält PeerJS (MIT-Lizenz, © Michelle Bu, Eric Zhang) und qrcode-generator (MIT-Lizenz, © Kazuhiko Arase).</p></details>
   </div></div>`;
@@ -3253,26 +4073,30 @@ function hostSetup() {
   <div class="gamepick">
     <label class="gamecard"><input type="radio" name="game" value="turm" checked><span class="kicker">Modus 1 · ca. 45 Minuten mit Probejahr</span><b>Der Turm</b><span>Geheim die Forschung stoppen oder fortsetzen, Verträge schließen, Kontrollen – jedes Weiterforschen schwächt den Turm.</span></label>
     <label class="gamecard"><input type="radio" name="game" value="welt"><span class="kicker">Modus 2 · ca. 40 Minuten mit Probejahr</span><b>Die Welt</b><span>KI über sechs Weltregionen verbreiten: pro Jahr eine Zielregion und eine von drei Entwicklungen. Die Weltaufsicht arbeitet am Weltabkommen.</span></label>
+    <label class="gamecard"><input type="radio" name="game" value="rat"><span class="kicker">Modus 3 · ganze Klasse · ca. 80 Minuten mit Probejahr</span><b>Der Rat</b><span>Bis zu 14 Paare entscheiden über sechs KI-Dilemmata: geheime Stimme, Rollen, Diskussion, Begründung – und versiegelte Spätfolgen.</span></label>
   </div>
   <div class="card opts">
     <div class="opt"><h3>Spielweise</h3><div class="seg">
       <label><input type="radio" name="mode" value="peer" checked>Mehrere Geräte (online)</label>
-      <label><input type="radio" name="mode" value="single">Ein Gerät (offline)</label>
+      <label data-hide="rat"><input type="radio" name="mode" value="single">Ein Gerät (offline)</label>
       <label><input type="radio" name="mode" value="local">Testmodus (Tabs)</label></div>
       <p class="small muted">Online: Teams treten mit eigenen Geräten per Code bei. Ein Gerät: Teams wechseln sich an einem Tablet oder Laptop ab. Testmodus: zum Ausprobieren in mehreren Tabs.</p></div>
-    <div class="opt"><h3>Labore</h3><div class="checks">${LABS.map((l) => `<label><input type="checkbox" name="labs" value="${l}" ${l !== 'rakete' ? 'checked' : ''}> <b style="color:${ROLES[l].c}">${esc(ROLES[l].name)}</b> <span class="faint small">${esc(ROLES[l].kicker)}</span></label>`).join('')}</div>
+    <div class="opt" data-hide="rat"><h3>Labore</h3><div class="checks">${LABS.map((l) => `<label><input type="checkbox" name="labs" value="${l}" ${l !== 'rakete' ? 'checked' : ''}> <b style="color:${ROLES[l].c}">${esc(ROLES[l].name)}</b> <span class="faint small">${esc(ROLES[l].kicker)}</span></label>`).join('')}</div>
       <label class="checks"><label><input type="checkbox" name="aufsicht" checked> <b>Weltaufsicht</b> als eigenes Team</label></label>
       <p class="small muted" data-only="turm">Ohne Weltaufsicht übernimmt die Spielleitung Kontrollen und Turm.</p><p class="small muted" data-only="welt">Ohne Weltaufsicht-Team wählt das Spiel die Maßnahmen der Weltaufsicht selbst.</p></div>
     <div class="opt" data-only="turm"><h3>Turm</h3><div class="seg"><label><input type="radio" name="tower" value="digital" checked>Digitaler Turm</label><label><input type="radio" name="tower" value="real">Echter Jenga-Turm</label></div>
       <h3 style="margin-top:12px">Stabilität (digital)</h3><div class="seg"><label><input type="radio" name="risk" value="stabil">stabil</label><label><input type="radio" name="risk" value="normal" checked>normal</label><label><input type="radio" name="risk" value="wackelig">wackelig</label></div>
       <p class="small muted">Das Einsturzrisiko steigt mit jedem gezogenen Block. Die genaue Wahrscheinlichkeit sieht niemand – erst bei der Auswertung.</p></div>
-    <div class="opt"><h3>Ereignisse</h3><div class="seg"><label><input type="radio" name="events" value="empfohlen" checked>Empfohlene Folge</label><label><input type="radio" name="events" value="zufall">Zufällig</label><label data-only="turm"><input type="radio" name="events" value="manuell">Ich wähle jede Runde</label></div>
+    <div class="opt" data-hide="rat"><h3>Ereignisse</h3><div class="seg"><label><input type="radio" name="events" value="empfohlen" checked>Empfohlene Folge</label><label><input type="radio" name="events" value="zufall">Zufällig</label><label data-only="turm"><input type="radio" name="events" value="manuell">Ich wähle jede Runde</label></div>
       <p class="small muted" data-only="turm">Empfohlen: Krebsforschung → Wer bremst, verliert → KI entwickelt KI → Ausbruch → Black Box → Investoren.</p>
       <p class="small muted" data-only="welt">Empfohlen: Krebsforschung → Wer bremst, verliert → KI entwickelt KI → Ausbruch → Massenentlassungen → Black Box.</p></div>
     <div class="opt"><h3>Zeiten</h3>
       <div data-only="turm"><div class="row"><span>Verhandlung</span><select name="negSec"><option value="120">2 Minuten</option><option value="180" selected>3 Minuten</option><option value="240">4 Minuten</option><option value="300">5 Minuten</option><option value="0">ohne Zeitlimit</option></select></div>
       <div class="row" style="margin-top:8px"><span>Entscheidung</span><select name="decSec"><option value="45">45 Sekunden</option><option value="60" selected>1 Minute</option><option value="90">90 Sekunden</option><option value="120">2 Minuten</option><option value="0">ohne Zeitlimit</option></select></div>
       <p class="small muted">Die Zeit ist nur ein Richtwert: Weiter geht es erst, wenn ihr klickt. Die Teams melden sich mit „Wir sind fertig“.</p></div>
+      <div data-only="rat"><div class="row"><span>Diskussion</span><select name="discSec"><option value="180">3 Minuten</option><option value="240" selected>4 Minuten</option><option value="300">5 Minuten</option><option value="0">ohne Zeitlimit</option></select></div>
+      <div class="row" style="margin-top:8px"><span>Abstimmungen</span><select name="voteSec"><option value="45">45 Sekunden</option><option value="60" selected>1 Minute</option><option value="90">90 Sekunden</option><option value="0">ohne Zeitlimit</option></select></div>
+      <p class="small muted">Die Zeit ist nur ein Richtwert: Weiter geht es erst, wenn ihr klickt. Im Probejahr gilt für die Diskussion eine Minute.</p></div>
       <div data-only="welt"><div class="row"><span>Planung pro Jahr</span><select name="planSec"><option value="90">90 Sekunden</option><option value="120" selected>2 Minuten</option><option value="180">3 Minuten</option><option value="0">ohne Zeitlimit</option></select></div></div>
       <label class="checks"><label><input type="checkbox" name="sound" checked> Töne</label></label></div>
   </div>
@@ -3281,6 +4105,7 @@ function hostSetup() {
   document.querySelectorAll('input[name="game"]').forEach((el) => el.addEventListener('change', () => {
     box.dataset.game = el.value;
     if (el.value === 'welt') { const m = document.querySelector('input[name="events"][value="manuell"]'); if (m && m.checked) document.querySelector('input[name="events"][value="empfohlen"]').checked = true; }
+    if (el.value === 'rat') { const m = document.querySelector('input[name="mode"][value="single"]'); if (m && m.checked) document.querySelector('input[name="mode"][value="peer"]').checked = true; }
   }));
 }
 function readSetup() {
@@ -3288,7 +4113,7 @@ function readSetup() {
   const labs = [...document.querySelectorAll('input[name="labs"]:checked')].map((x) => x.value);
   const game = v('game') || 'turm';
   return { game, mode: v('mode'), labs, aufsicht: document.querySelector('input[name="aufsicht"]').checked, tower: v('tower'), risk: v('risk'), events: game === 'welt' && v('events') === 'manuell' ? 'empfohlen' : v('events'),
-    negSec: Number(document.querySelector('select[name="negSec"]').value), decSec: Number(document.querySelector('select[name="decSec"]').value), planSec: Number(document.querySelector('select[name="planSec"]').value), sound: document.querySelector('input[name="sound"]').checked };
+    negSec: Number(document.querySelector('select[name="negSec"]').value), decSec: Number(document.querySelector('select[name="decSec"]').value), planSec: Number(document.querySelector('select[name="planSec"]').value), discSec: Number(document.querySelector('select[name="discSec"]').value), voteSec: Number(document.querySelector('select[name="voteSec"]').value), sound: document.querySelector('input[name="sound"]').checked };
 }
 function startHost(state) {
   S = state;
@@ -3334,7 +4159,8 @@ function boot() {
     else if (act === 'resume') { const s = store.get(HOST_KEY); if (s) startHost(s); }
     else if (act === 'create') {
       const cfg = readSetup();
-      if (cfg.labs.length < 2) { toast('Bitte mindestens zwei Labore auswählen.'); return; }
+      if (cfg.game !== 'rat' && cfg.labs.length < 2) { toast('Bitte mindestens zwei Labore auswählen.'); return; }
+      if (cfg.game === 'rat' && cfg.mode === 'single') cfg.mode = 'peer';
       startHost(newGame(cfg));
     } else if (act === 'go') {
       const c = ($('#code').value || '').trim().toUpperCase();
